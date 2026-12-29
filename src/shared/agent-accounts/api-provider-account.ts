@@ -63,7 +63,8 @@ export type ApiProviderAccountErrorCode =
 export const API_PROVIDER_ACCOUNT_ERROR_MESSAGES: Record<ApiProviderAccountErrorCode, string> = {
   'invalid-name': 'Enter a name of up to 120 characters.',
   'invalid-model': 'Enter a model name of up to 200 characters.',
-  'invalid-key': 'Enter an API key without spaces or special characters.',
+  'invalid-key':
+    'Enter an API key of at most 1536 characters, without spaces or special characters.',
   'base-url-invalid': 'Enter a valid base URL, such as https://api.example.com.',
   'base-url-insecure': 'The base URL must use https. Only this computer may use http.',
   'base-url-not-plain': 'The base URL cannot contain a user name, password, query or fragment.',
@@ -98,7 +99,7 @@ export type ApiProviderAccountResult<T> =
   | { ok: false; code: ApiProviderAccountErrorCode; message: string }
 
 const CONTROL_CHARACTER = /[\p{Cc}\p{Cs}]/u
-const PRINTABLE_ASCII = /^[\x21-\x7e]{1,2048}$/
+const PRINTABLE_ASCII = /^[\x21-\x7e]{1,1536}$/
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname)

@@ -47,7 +47,7 @@ describe('the address an API provider key is sent to', () => {
 
   it('refuses a key that could end a header or a command early', () => {
     expect(parseApiProviderKey(' sk-fake_1.a+/= ')).toBe('sk-fake_1.a+/=')
-    for (const key of ['', 'a b', 'a\nb', 'a\u0000b', 'ключ', 'a'.repeat(2049)]) {
+    for (const key of ['', 'a b', 'a\nb', 'a\u0000b', 'ключ', 'a'.repeat(1537)]) {
       expect(() => parseApiProviderKey(key)).toThrow(
         expect.objectContaining({ code: 'invalid-key' })
       )

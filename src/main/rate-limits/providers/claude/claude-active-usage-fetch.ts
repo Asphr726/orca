@@ -22,7 +22,10 @@ import { withUsageReadingAccount } from '../usage-reading-account'
 import { resolveLoginShellEnvironment } from '../../../shell-environment/login-shell-environment'
 import { findCopiedSystemDefaultMismatch } from './claude-copied-system-default'
 import { claudeUsesNonSubscriptionAuth } from './claude-non-subscription-auth'
-import { isApiProviderHome } from '../../../providers/accounts/api-provider/api-provider-home-marker'
+import {
+  API_PROVIDER_USAGE_MESSAGE,
+  isApiProviderHome
+} from '../../../providers/accounts/api-provider/api-provider-home-marker'
 import * as A from './claude-usage-admission'
 import * as H from './claude-usage-holds'
 
@@ -49,7 +52,7 @@ async function readActiveClaudeRateLimits(
     options?.authPreparation?.provenance !== 'system' &&
     isApiProviderHome(options?.authPreparation?.configDir)
   ) {
-    return makeClaudeUsageResult('unavailable', CLAUDE_NON_SUBSCRIPTION_USAGE_MESSAGE, {
+    return makeClaudeUsageResult('unavailable', API_PROVIDER_USAGE_MESSAGE, {
       authProvenance: options?.authPreparation?.provenance,
       failureKind: 'usage-unavailable',
       attemptedSources: []

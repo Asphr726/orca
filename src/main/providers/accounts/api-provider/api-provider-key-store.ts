@@ -4,10 +4,11 @@ import {
   isKeychainNotFoundError,
   readKeychainPassword
 } from '../../../macos-keychain/generic-password'
-import { writeLargeKeychainPassword } from '../../../macos-keychain/write-large-password'
 import { API_PROVIDER_KEYCHAIN_SERVICE } from './api-provider-home-marker'
 
 const KEY_WRITE_TIMEOUT_MS = 15_000
+// `security -i` cuts a longer line in two; the longest accepted key stays well below.
+const INTERACTIVE_COMMAND_MAX_BYTES = 4_000
 
 /** Keys live outside every file Orca writes; `keyAccount` is `<accountId>.<keyRevision>`. */
 export type ApiProviderKeyStore = {
@@ -20,13 +21,22 @@ export type ApiProviderKeyStore = {
 
 const macosKeychainStore: ApiProviderKeyStore = {
   supported: () => process.platform === 'darwin',
-  write: (keyAccount, key) =>
-    writeLargeKeychainPassword(
-      API_PROVIDER_KEYCHAIN_SERVICE,
-      keyAccount,
-      key,
+  // On stdin, never in arguments. Only an item `security` itself made is read later without asking.
+  write: async (keyAccount, key) => {
+    const hex = Buffer.from(key, 'utf8').toString('hex')
+    const command = `add-generic-password -s "${API_PROVIDER_KEYCHAIN_SERVICE}" -a "${keyAccount}" -X ${hex}\n`
+    if (Buffer.byteLength(command) > INTERACTIVE_COMMAND_MAX_BYTES) {
+      throw new ApiProviderAccountError('invalid-key')
+    }
+    await execSecurityCommand(
+      ['-i'],
+      ({ stdin }) => {
+        stdin?.on('error', () => {})
+        stdin?.end(command)
+      },
       KEY_WRITE_TIMEOUT_MS
-    ),
+    )
+  },
   read: (keyAccount) => readKeychainPassword(API_PROVIDER_KEYCHAIN_SERVICE, keyAccount),
   has: async (keyAccount) => {
     try {
