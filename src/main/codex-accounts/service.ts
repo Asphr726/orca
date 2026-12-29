@@ -96,7 +96,7 @@ export class CodexAccountService {
     private readonly store: Store,
     private readonly rateLimits: RateLimitService,
     private readonly runtimeHome: CodexRuntimeHomeService,
-    lifecycle: CodexAccountServiceLifecycle = {}
+    private readonly lifecycle: CodexAccountServiceLifecycle = {}
   ) {
     this.mutations = new HostAccountMutationQueue('codex', store)
     this.managedHomePaths = new CodexManagedHomePath()
@@ -188,8 +188,15 @@ export class CodexAccountService {
   updateApiAccount(input: UpdateApiProviderAccountInput): Promise<CodexRateLimitAccountsState> {
     this.supersedePendingLogin()
     return this.serializeMutation(async () => {
-      await updateApiProviderAccount(this.apiProviderHost, input)
+      const outdated = await updateApiProviderAccount(this.apiProviderHost, input)
       this.rateLimits.evictInactiveCodexCache(input.accountId)
+      const { codexManagedAccounts } = this.store.getSettings()
+      const codexHome = codexManagedAccounts.find(
+        ({ id }) => id === input.accountId
+      )?.managedHomePath
+      if (outdated && codexHome) {
+        await this.lifecycle.onAccountReauthenticated?.({ accountId: input.accountId, codexHome })
+      }
       return this.selection.snapshot()
     })
   }

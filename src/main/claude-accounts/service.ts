@@ -152,8 +152,11 @@ export class ClaudeAccountService {
   updateApiAccount(input: UpdateApiProviderAccountInput): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
     return this.mutateAccounts(async () => {
-      await updateApiProviderAccount(this.apiProviderHost, input)
+      const outdated = await updateApiProviderAccount(this.apiProviderHost, input)
       this.rateLimits.evictInactiveClaudeCache(input.accountId)
+      if (outdated && !this.selectionRouteUnknown) {
+        this.selectionSettled('moved')
+      }
       return this.selection.list()
     })
   }

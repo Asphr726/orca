@@ -21,6 +21,8 @@ export function claudeApiProviderAccountHost(deps: {
     prepareHome: async (id) => (await deps.runtimeAuth.prepareAccountFolder(id, HOST)).readPath,
     removeHome: (id) => deps.runtimeAuth.removeAccountFolder(id, HOST),
     writeHome: writeClaudeApiProviderHome,
+    flush: async () =>
+      deps.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false, trackedOnly: true }),
     commit: ({ id, email, apiProvider }, home) => {
       const settings = deps.store.getSettings()
       const now = Date.now()

@@ -13,6 +13,7 @@ import {
   type ApiProviderAccountHost,
   type SavedApiProviderAccount
 } from './api-provider-account-operations'
+import { apiProviderHomeRevision } from './api-provider-home-marker'
 import { installApiProviderKeyStore } from './api-provider-key-store'
 import { writeClaudeApiProviderHome } from './claude-api-provider-home'
 import { writeCodexApiProviderHome } from './codex-api-provider-home'
@@ -130,6 +131,28 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     expect([...keys.values()]).toEqual(['fake-1'])
     expect(keys.has(String(oldItem))).toBe(false)
     expect(homeText(account.id)).not.toContain(oldItem)
+  })
+
+  // Without this a crash leaves a saved record whose only key was deleted.
+  it('keeps the previous key until the edit is on disk', async () => {
+    const host = hostFor(agent)
+    const account = await addFirst(host)
+    const edit = { ...FIRST, accountId: account.id }
+    const failing = { ...host, flush: () => Promise.reject(new Error('disk full')) }
+    await updateApiProviderAccount(failing, { ...edit, apiKey: 'fake-2' })
+    expect([...keys.values()]).toEqual(['fake-1', 'fake-2'])
+  })
+
+  it('says which edits a running agent has not taken', async () => {
+    const host = hostFor(agent)
+    const account = await addFirst(host)
+    const home = join(root, account.id)
+    const edit = { ...FIRST, accountId: account.id, apiKey: undefined }
+    const launched = apiProviderHomeRevision(home)
+    expect(await updateApiProviderAccount(host, { ...edit, name: 'Renamed' })).toBe(false)
+    expect(apiProviderHomeRevision(home)).toBe(launched)
+    expect(await updateApiProviderAccount(host, { ...edit, apiKey: 'fake-2' })).toBe(true)
+    expect(apiProviderHomeRevision(home)).not.toBe(launched)
   })
 
   it('refuses to start once its key is gone', async () => {

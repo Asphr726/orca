@@ -235,6 +235,7 @@ export type ClaudeSession = ClaudeHeldSendState & {
     /** Launch-time non-secret external-auth flags; settings env overrides once read. */
     launchExternalAuth: ClaudeLaunchExternalAuth
     accountRecipe?: ClaudeStructuredLaunch['accountRecipe']
+    apiProviderRevision?: string
     resumesTranscript: boolean
     /** The account home the child writes its transcript in, pinned at launch. */
     claudeConfigDir: string

@@ -9,6 +9,7 @@ import {
   normalizeManagedAccountDisplayName,
   withManagedAccountDisplayName
 } from '../../../shared/agent-accounts/managed-account-display-names'
+import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { clearUnsharedClaudeHomeHolds } from '../../rate-limits/providers/claude/claude-usage-holds'
 import type { DefaultLogin, SelectionRouter } from './claude-listing-logins'
@@ -68,6 +69,7 @@ export type ClaudeAccountStore = {
     patch: Partial<ClaudeAccountSettings>,
     options?: { notifyListeners?: boolean }
   ) => unknown
+  flushPendingOrThrowAsync?: Store['flushPendingOrThrowAsync']
 }
 
 export type ClaudeAccountRuntime = Pick<

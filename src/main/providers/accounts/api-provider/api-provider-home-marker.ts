@@ -93,6 +93,16 @@ export function writeApiProviderHome(home: string, marker: ApiProviderHome): voi
   )
 }
 
+/** Changes with whatever a running agent took from the account; null for an ordinary home. */
+export function apiProviderHomeRevision(home: string): string | null {
+  try {
+    const account = readApiProviderHome(home)
+    return account && JSON.stringify([account.baseUrl, account.model, account.keyAccount])
+  } catch {
+    return 'unreadable'
+  }
+}
+
 /** For reads that must not throw: an unreadable marker still means the home is not an ordinary one. */
 export function isApiProviderHome(home: string | null | undefined): boolean {
   if (!home || parseWslUncPath(home)) {

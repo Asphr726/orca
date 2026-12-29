@@ -40,6 +40,8 @@ export type ApiProviderAccountHost = {
   writeHome: (home: string, account: ApiProviderAccountRecord) => void | Promise<void>
   /** Saves the record, adding it when it is new. */
   commit: (account: SavedApiProviderAccount, home: string) => void
+  /** Resolves once saved records are on disk; absent when the store cannot say. */
+  flush?: () => Promise<void>
 }
 
 const keyAccountOf = ({ id, apiProvider }: SavedApiProviderAccount): string =>
@@ -80,10 +82,25 @@ function commitAccount(
     host.commit(account, home)
   } catch (error) {
     // Settings can commit before a listener throws; undoing files then would strand the record.
-    if (!isDeepStrictEqual(host.find(account.id)?.apiProvider, account.apiProvider)) {
+    const saved = host.find(account.id)
+    if (
+      saved?.email !== account.email ||
+      !isDeepStrictEqual(saved.apiProvider, account.apiProvider)
+    ) {
       throw error
     }
     console.warn('[api-provider] A settings listener failed after the account was saved:', error)
+  }
+}
+
+/** A crash must not leave a record on disk that names an item already removed. */
+async function savedOnDisk(host: ApiProviderAccountHost): Promise<boolean> {
+  try {
+    await host.flush?.()
+    return true
+  } catch (error) {
+    console.warn('[api-provider] The account is not on disk yet:', error)
+    return false
   }
 }
 
@@ -112,13 +129,15 @@ export async function addApiProviderAccount(
     await forgetApiProviderKey(keyAccountOf(account))
     throw error
   }
+  await savedOnDisk(host)
 }
 
-/** Agents cache a key by the command that reads it, so a new address always gets a new item. */
+/** Agents cache a key by the command that reads it, so a new address always gets a new item.
+ *  True when running agents hold an outdated configuration. */
 export async function updateApiProviderAccount(
   host: ApiProviderAccountHost,
   input: UpdateApiProviderAccountInput
-): Promise<void> {
+): Promise<boolean> {
   const previous = requireApiAccount(host, input.accountId)
   const { name, ...endpoint } = parseApiProviderDetails(host.agent, input)
   const newKey = input.apiKey === undefined ? null : parseApiProviderKey(input.apiKey)
@@ -159,9 +178,10 @@ export async function updateApiProviderAccount(
     }
     throw error
   }
-  if (!keepsItem) {
+  if ((await savedOnDisk(host)) && !keepsItem) {
     await forgetApiProviderKey(keyAccountOf(previous))
   }
+  return !isDeepStrictEqual(next.apiProvider, previous.apiProvider)
 }
 
 async function readSavedKey(

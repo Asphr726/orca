@@ -86,6 +86,7 @@ export function claudeSessionInitialization(input: {
     launchSendsCustomAuthHeader,
     launchExternalAuth,
     ...(launch.accountRecipe ? { accountRecipe: launch.accountRecipe } : {}),
+    ...(launch.apiProviderRevision ? { apiProviderRevision: launch.apiProviderRevision } : {}),
     resumesTranscript: launch.resumesTranscript,
     claudeConfigDir: launch.claudeConfigDir,
     cwd: launch.cwd,

@@ -15,6 +15,11 @@ import type { AccountSwitchSettings } from '../../../providers/accounts/automati
 import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 import { STALE_THRESHOLD_MS } from '../../../rate-limits/service/service-types'
 
+type ManagedAccountAuth = {
+  lastAuthenticatedAt: number
+  signedOutAt?: number
+  apiProvider?: object
+}
 type Observations = ReturnType<RateLimitService['cachedAccountUsage']>
 const readers = new WeakMap<object, (service: RateLimitService) => Observations | undefined>()
 export function switchTargetHold(
@@ -40,7 +45,7 @@ export function switchTargetHold(
         observations: ReturnType<RateLimitService['cachedAccountUsage']>
       }
     | undefined
-  let authById: Map<string, { lastAuthenticatedAt: number; signedOutAt?: number }> | undefined
+  let authById: Map<string, ManagedAccountAuth> | undefined
   let previousRoster: unknown
   type Grp = string | dE.AccountQuotaDemand | undefined
   const observations = (service: ReturnType<typeof rateLimits>) => {
@@ -131,6 +136,10 @@ export function switchTargetHold(
       return 'unknown' as const
     }
     const { auth, reading } = managedReading(id, rateLimits(), s)
+    // Every turn there may cost money, so a chat never stays once the host has left it.
+    if (auth?.apiProvider) {
+      return 'unknown' as const
+    }
     const out = Math.max(
       auth?.signedOutAt ?? -Infinity,
       (reading && usageSignedOutAt(reading)) ?? -Infinity

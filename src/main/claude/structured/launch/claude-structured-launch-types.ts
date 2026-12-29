@@ -42,6 +42,8 @@ export type ClaudeStructuredLaunch = {
   beforeSpawn?: (cwd: string, env: Record<string, string>) => Promise<void>
   claudeConfigDir: string
   accountRecipe?: ClaudeAccountRecipe
+  /** Set for an API account's home: what this launch takes from the account. */
+  apiProviderRevision?: string
   providerSessionId: string
   /** The previous head leaf, carried into the publication link; never a resume argument. */
   resumeLeafUuid: string | null

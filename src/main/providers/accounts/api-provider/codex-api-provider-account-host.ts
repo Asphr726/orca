@@ -30,7 +30,7 @@ async function assertCodexReadsKeyFromCommand(): Promise<void> {
 }
 
 export function codexApiProviderAccountHost(deps: {
-  store: Pick<Store, 'getSettings'>
+  store: Pick<Store, 'getSettings' | 'flushPendingOrThrowAsync'>
   selection: Pick<CodexAccountSelection, 'saveSettings'>
   configMirror: Pick<CodexConfigMirror, 'safeSyncIntoManagedHome'>
   managedHomePaths: Pick<CodexManagedHomePath, 'ensureForReauthentication' | 'getRoot'>
@@ -50,6 +50,8 @@ export function codexApiProviderAccountHost(deps: {
     },
     removeHome: (id) =>
       deps.managedHomes.safeRemove(join(deps.managedHomePaths.getRoot(), id, 'home'), id),
+    flush: () =>
+      deps.store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true }),
     writeHome: async (home, account) => {
       // Before the sync, which would otherwise treat this as an ordinary account's home.
       writeCodexApiProviderHome(home, account)
