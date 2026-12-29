@@ -73,7 +73,7 @@ export const API_PROVIDER_ACCOUNT_ERROR_MESSAGES: Record<ApiProviderAccountError
   'host-unsupported':
     'API provider accounts are not supported on this host. They need the macOS Keychain.',
   'key-store-failed': 'The API key could not be saved in the macOS Keychain.',
-  'codex-too-old': 'API provider accounts need Codex 0.118.0 or later. Update Codex and try again.',
+  'codex-too-old': 'API provider accounts need Codex 0.129.0 or later. Update Codex and try again.',
   'account-missing': 'That account no longer exists.',
   'not-api-account': 'That account is not an API provider account.',
   'account-broken':

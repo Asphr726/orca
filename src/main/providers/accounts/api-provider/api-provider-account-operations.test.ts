@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -163,6 +163,31 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     ).rejects.toMatchObject({ code: 'account-broken' })
   })
 })
+
+// An older Codex lets a project's own config send the key to another address.
+it.skipIf(process.platform === 'win32')(
+  'refuses a Codex that trusts project providers',
+  async () => {
+    const path = process.env.PATH
+    const codex = join(root, 'codex')
+    const install = (version: string): void => {
+      writeFileSync(codex, `#!/bin/sh\necho 'codex-cli ${version}'\n`, { mode: 0o755 })
+    }
+    const account = await addFirst(hostFor('codex'))
+    const home = join(root, account.id)
+    process.env.PATH = `${root}:/usr/bin:/bin`
+    try {
+      install('0.128.9')
+      await expect(assertApiProviderAccountReady('codex', home, account)).rejects.toMatchObject({
+        code: 'codex-too-old'
+      })
+      install('0.129.0')
+      await assertApiProviderAccountReady('codex', home, account)
+    } finally {
+      process.env.PATH = path
+    }
+  }
+)
 
 describe('testing an API provider account', () => {
   let server: Server

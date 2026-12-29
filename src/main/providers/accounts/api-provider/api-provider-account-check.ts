@@ -9,6 +9,7 @@ import {
   codexApiProviderHomeMatches,
   restoreCodexApiProviderConfig
 } from './codex-api-provider-home'
+import { assertCodexProtectsApiKey } from './codex-api-provider-version'
 
 /** The home's files name exactly this account's address, model and key. Never throws. */
 export function apiProviderHomeMatches(
@@ -38,6 +39,7 @@ export async function assertApiProviderAccountReady(
     throw new ApiProviderAccountError('host-unsupported')
   }
   if (agent === 'codex') {
+    await assertCodexProtectsApiKey()
     restoreCodexApiProviderConfig(home, account)
   }
   const { keyAccount } = apiProviderHomeOf(agent, account)

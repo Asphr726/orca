@@ -1,33 +1,14 @@
 import { join } from 'node:path'
-import { ApiProviderAccountError } from '#shared/agent-accounts/api-provider-account'
 import { withManagedAccountDisplayName } from '#shared/agent-accounts/managed-account-display-names'
 import type { CodexManagedAccount } from '#shared/agent-accounts/managed-account-types'
-import { parseCodexCliVersion } from '#shared/agent-launch/startup/codex-cli-installation'
-import { hasReachedAppVersion } from '#shared/app-lifecycle/identity/app-version'
 import type { CodexAccountSelection } from '../../../codex-accounts/account-management/codex-account-selection'
 import type { CodexConfigMirror } from '../../../codex-accounts/managed-homes/codex-config-mirror'
 import type { CodexManagedHomeLifecycle } from '../../../codex-accounts/managed-homes/codex-managed-home-lifecycle'
 import type { CodexManagedHomePath } from '../../../codex-accounts/managed-homes/codex-managed-home-path'
-import { resolveCodexCommandAsync } from '../../../codex-cli/command'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { ApiProviderAccountHost } from './api-provider-account-operations'
 import { writeCodexApiProviderHome } from './codex-api-provider-home'
-
-/** The first release that reads a provider's key from a command. */
-const MINIMUM_CODEX_VERSION = '0.118.0'
-
-/** Refuses only a version known to be older; a missing or unreadable Codex may be installed later. */
-async function assertCodexReadsKeyFromCommand(): Promise<void> {
-  const { probeCodexVersion } =
-    await import('../../../codex/trust/hooks/codex-hook-trust-derivation')
-  const output = await resolveCodexCommandAsync()
-    .then(probeCodexVersion)
-    .catch(() => null)
-  const version = parseCodexCliVersion(output)
-  if (version && !hasReachedAppVersion(version, MINIMUM_CODEX_VERSION)) {
-    throw new ApiProviderAccountError('codex-too-old')
-  }
-}
+import { assertCodexProtectsApiKey } from './codex-api-provider-version'
 
 export function codexApiProviderAccountHost(deps: {
   store: Pick<Store, 'getSettings' | 'flushPendingOrThrowAsync'>
@@ -41,7 +22,7 @@ export function codexApiProviderAccountHost(deps: {
   return {
     agent: 'codex',
     find,
-    assertSupported: assertCodexReadsKeyFromCommand,
+    assertSupported: assertCodexProtectsApiKey,
     prepareHome: async (id) => {
       const saved = find(id)
       return saved
