@@ -52,17 +52,13 @@ export function runLocalPlanForAgent(input: {
   const totalTimeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
   const launch = (plan: CommitMessagePlan<GenerationArgument>, timeoutMs?: number) =>
     runLocalSourceControlPlan({
-      plan:
-        input.agentId === 'claude' && !wslDistro
-          ? {
-              ...plan,
-              args: withClaudeApiProviderSettings(
-                plan.args,
-                target.env?.CLAUDE_CONFIG_DIR,
-                input.target.cwd
-              )
-            }
-          : plan,
+      plan,
+      ...(input.agentId === 'claude' && !wslDistro
+        ? {
+            finishArgs: (args) =>
+              withClaudeApiProviderSettings(args, target.env?.CLAUDE_CONFIG_DIR, input.target.cwd)
+          }
+        : {}),
       cwd: input.target.cwd,
       env: wslDistro ? input.target.env : target.env,
       operation: input.operation,

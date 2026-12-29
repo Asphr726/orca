@@ -22,6 +22,7 @@ import { copilotUnavailableModelRetryPlan } from './failures/copilot-unavailable
 import { codexUnavailableModelRetryPlan } from './failures/codex-unavailable-model-retry'
 import { withClaudeAccountOverrideReason } from './failures/claude-account-override-failure'
 import { mergeCommandEnvironment } from '../../shared/shell/launch/command-environment'
+import { readApiProviderHome } from '../providers/accounts/api-provider/api-provider-home-marker'
 import { runLocalPlanForAgent } from './execution/source-control-local-generation'
 import { sourceControlGenerationTimeoutMs } from './execution/source-control-generation-limits'
 import { resolveGenerationBinary } from './execution/managed-generation-binary'
@@ -49,6 +50,23 @@ export function commandBackslashMode(
   return platform === 'win32' && target.kind === 'local' && !target.wslDistro ? 'literal' : 'escape'
 }
 
+/** Orca's default Codex model is OpenAI's; Claude's aliases already follow the account. */
+function codexApiAccountModel(
+  params: GenerateParams,
+  target: CommitMessageGenerationTarget
+): string | undefined {
+  if (
+    params.agentId !== 'codex' ||
+    !params.usesOrcaDefaultModel ||
+    target.kind !== 'local' ||
+    target.wslDistro ||
+    !target.env?.CODEX_HOME
+  ) {
+    return undefined
+  }
+  return readApiProviderHome(target.env.CODEX_HOME)?.model
+}
+
 export async function runGenerationRequest(input: {
   params: GenerateParams
   prompt: string
@@ -58,8 +76,15 @@ export async function runGenerationRequest(input: {
   spawnAgent: SpawnSourceControlAgent
   shouldExecute?: () => boolean
 }): Promise<InternalTextGenerationResult> {
+  let accountModel: string | undefined
+  try {
+    accountModel = codexApiAccountModel(input.params, input.target)
+  } catch {
+    return { success: false, ...textGenerationFailure('agentCouldNotStart', { label: 'Codex' }) }
+  }
   const params = {
     ...input.params,
+    ...(accountModel ? { model: accountModel } : {}),
     backslash: commandBackslashMode(input.target),
     toolFree: input.operation === 'dictation-cleanup' || input.operation === 'prompt-suggestion',
     ...(input.systemPrompt ? { systemPrompt: input.systemPrompt } : {})

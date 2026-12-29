@@ -18,6 +18,8 @@ import {
   HISTORY_CLEAN_SIDECAR_PREDICTORS,
   type PromptSuggestionPredictorConfig
 } from '../../../shared/native-chat/prompt-suggestions/prompt-suggestion-predictor-config'
+import { ApiProviderAccountError } from '../../../shared/agent-accounts/api-provider-account'
+import { isApiProviderHome } from '../../providers/accounts/api-provider/api-provider-home-marker'
 import { applyClaudeLaunchPreparation } from '../../claude-accounts/runtime-auth/environment'
 import { inheritWindowsDiscoveryPath } from '../../pty/environment/windows-app-path'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../text-generation/execution/commit-message-agent-environment'
@@ -46,12 +48,12 @@ export function resolveSidecarCliModel(
   agentId: TuiAgent,
   explicitModel: string | undefined,
   settings: Pick<GlobalSettings, 'sourceControlAi' | 'commitMessageAi'>
-): string | null {
+): { model: string; usesOrcaDefaultModel?: true } | null {
   if (explicitModel) {
-    return explicitModel
+    return { model: explicitModel }
   }
   if (agentId === 'claude') {
-    return 'haiku'
+    return { model: 'haiku', usesOrcaDefaultModel: true }
   }
   const spec = getCommitMessageAgentSpec(agentId)
   if (!spec) {
@@ -75,9 +77,12 @@ export function resolveSidecarCliModel(
     LOCAL_COMMIT_MESSAGE_HOST_KEY,
     agentId
   )
-  return (
-    saved ?? discovered.find((m) => m.isDefault)?.id ?? discovered[0]?.id ?? spec.defaultModelId
-  )
+  return saved
+    ? { model: saved }
+    : {
+        model: discovered.find((m) => m.isDefault)?.id ?? discovered[0]?.id ?? spec.defaultModelId,
+        usesOrcaDefaultModel: true
+      }
 }
 
 export function resolveSidecarLowEffort(agentId: TuiAgent, modelId: string): string | undefined {
@@ -133,7 +138,7 @@ export async function resolveSidecarCliEnv(
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   wslDistro: string | undefined,
   signal?: AbortSignal
-): Promise<{ ok: true; env?: NodeJS.ProcessEnv } | { ok: false }> {
+): Promise<{ ok: true; env?: NodeJS.ProcessEnv; paid?: boolean } | { ok: false; paid: boolean }> {
   if (!resolvers) {
     return { ok: true }
   }
@@ -155,7 +160,7 @@ export async function resolveSidecarCliEnv(
         base,
         await awaitAbortable(resolvers.prepareForClaudeLaunch(target), signal)
       )
-      return { ok: true, env: base }
+      return { ok: true, env: base, paid: !wslDistro && isApiProviderHome(base.CLAUDE_CONFIG_DIR) }
     }
     if (agentId === 'codex' && resolvers.prepareForCodexLaunch) {
       const codexHome = await awaitAbortable(
@@ -172,10 +177,10 @@ export async function resolveSidecarCliEnv(
         }
         delete base.ORCA_CODEX_HOME
       }
-      return { ok: true, env: base }
+      return { ok: true, env: base, paid: !wslDistro && isApiProviderHome(base.CODEX_HOME) }
     }
-  } catch {
-    return { ok: false }
+  } catch (error) {
+    return { ok: false, paid: error instanceof ApiProviderAccountError }
   }
   return hostBase ? { ok: true, env: base } : { ok: true }
 }

@@ -42,12 +42,15 @@ const AUTO_FAILURE_THRESHOLD = 2
 const AUTO_FAILURE_COOLDOWN_MS = 2 * 60_000
 
 const missingBinaryCache = new Map<string, number>()
-const autoPredictorBreakers = new Map<string, { failures: number; openUntil: number }>()
+const autoPredictorBreakers = new Map<
+  string,
+  { failures: number; openUntil: number; paid?: boolean }
+>()
 
 type CandidateResult =
   | { kind: 'ok'; output: string }
   | { kind: 'unavailable' }
-  | { kind: 'failed' }
+  | { kind: 'failed'; paid?: boolean }
   | { kind: 'cancelled' }
 
 export type SidecarPromptSuggestionRunInput = {
@@ -90,6 +93,9 @@ export async function runSidecarPromptSuggestion(
     if (isAuto) {
       const breaker = autoPredictorBreakers.get(breakerKey)
       if (breaker && breaker.openUntil > Date.now()) {
+        if (breaker.paid) {
+          return null
+        }
         continue
       }
     }
@@ -115,8 +121,13 @@ export async function runSidecarPromptSuggestion(
           prev && prev.openUntil > 0 && prev.openUntil <= now ? 1 : (prev?.failures ?? 0) + 1
         autoPredictorBreakers.set(breakerKey, {
           failures,
-          openUntil: failures >= AUTO_FAILURE_THRESHOLD ? now + AUTO_FAILURE_COOLDOWN_MS : 0
+          openUntil: failures >= AUTO_FAILURE_THRESHOLD ? now + AUTO_FAILURE_COOLDOWN_MS : 0,
+          paid: outcome.paid
         })
+      }
+      // The user chose where this chat's text goes; an API account's failure moves it nowhere else.
+      if (outcome.paid) {
+        return null
       }
       continue
     }
@@ -251,8 +262,8 @@ async function runSingleCandidate(
     missingBinaryCache.delete(cacheKey)
   }
 
-  const model = resolveSidecarCliModel(agentId, candidate.model, input.settings)
-  if (!model) {
+  const chosen = resolveSidecarCliModel(agentId, candidate.model, input.settings)
+  if (!chosen) {
     return { kind: 'unavailable' }
   }
   const preparedEnv = await resolveSidecarCliEnv(
@@ -265,10 +276,15 @@ async function runSingleCandidate(
   if (isCancelled()) {
     return { kind: 'cancelled' }
   }
-  if (!preparedEnv.ok) {
-    return { kind: 'failed' }
+  const { paid } = preparedEnv
+  // Orca's own pick of another agent never spends money on an API account.
+  if (paid && input.predictor?.mode !== 'agent' && input.record.provider !== agentId) {
+    return { kind: 'unavailable' }
   }
-  const thinkingLevel = resolveSidecarLowEffort(agentId, model)
+  if (!preparedEnv.ok) {
+    return { kind: 'failed', paid }
+  }
+  const thinkingLevel = resolveSidecarLowEffort(agentId, chosen.model)
   const isClaude = agentId === 'claude'
   // Run outside the repo checkout on both native and WSL hosts so the sidecar CLI never loads project rules or MCP configs.
   const targetCwd = wslDistro ? '/tmp' : tmpdir()
@@ -281,7 +297,7 @@ async function runSingleCandidate(
     const result = await runGenerationRequest({
       params: {
         agentId,
-        model,
+        ...chosen,
         ...(thinkingLevel ? { thinkingLevel } : {}),
         ...(binaryOverride ? { agentCommandOverride: binaryOverride } : {})
       },
@@ -304,7 +320,7 @@ async function runSingleCandidate(
       return { kind: 'cancelled' }
     }
     if (!result.success) {
-      return result.canceled ? { kind: 'cancelled' } : { kind: 'failed' }
+      return result.canceled ? { kind: 'cancelled' } : { kind: 'failed', paid }
     }
     return { kind: 'ok', output: result.rawOutput }
   } finally {

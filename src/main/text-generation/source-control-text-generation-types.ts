@@ -140,6 +140,8 @@ export type SpawnSourceControlAgent = (
 
 export type LocalSourceControlPlanInput = {
   plan: CommitMessagePlan<GenerationArgument>
+  /** Last change to the arguments, once the plan's own argument positions are used up. */
+  finishArgs?: (args: GenerationArgument[]) => GenerationArgument[]
   cwd: string
   env: NodeJS.ProcessEnv | undefined
   operation: TextGenerationOperation

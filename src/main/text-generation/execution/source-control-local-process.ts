@@ -64,6 +64,9 @@ export function runLocalSourceControlPlan(
         stageLocalPromptFiles(plan, (directory) => {
           promptDirectory = directory
         })
+      if (input.finishArgs) {
+        plan = { ...plan, args: input.finishArgs(plan.args) }
+      }
       // Reject oversized argv before opaque E2BIG spawn failure so users can act on the prompt-size limit.
       const budgetFailure = argumentBudgetFailure(plan)
       if (budgetFailure) {
