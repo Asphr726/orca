@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { useAppStore } from '@/store'
 import type { Translate } from '@/i18n/use-translate'
 import { openAntigravitySignInSettings } from '@/components/provider-accounts/open-antigravity-sign-in-settings'
 import { agentSessionSetupFor } from '../../../../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
@@ -11,6 +12,17 @@ import {
   type NativeChatHostSetup,
   type NativeChatSignIn
 } from './native-chat-host-setup'
+
+function openApiAccountSettings(agent: string | undefined): void {
+  const { openSettingsTarget, openSettingsPage } = useAppStore.getState()
+  openSettingsTarget({
+    pane: 'accounts',
+    repoId: null,
+    hostScope: { kind: 'local' },
+    sectionId: agentSessionSetupFor(agent)?.agent === 'codex' ? 'accounts-codex' : 'accounts-claude'
+  })
+  openSettingsPage()
+}
 
 export type NativeChatSignInButton = {
   label: string
@@ -32,10 +44,21 @@ export function nativeChatNotSignedInSentence(
   t: Translate = translate,
   setup?: Pick<
     NativeChatHostSetup,
-    'signInAccountLabel' | 'nextAccountLabel' | 'switchedToSignInAccount' | 'hostLabel'
+    | 'signInAccountLabel'
+    | 'nextAccountLabel'
+    | 'switchedToSignInAccount'
+    | 'hostLabel'
+    | 'apiKeyAccount'
   > | null
 ): string {
   const account = setup?.signInAccountLabel?.trim()
+  if (account && setup?.apiKeyAccount) {
+    return t(
+      'components.native-chat.signInNotice.apiKeyRefused',
+      "{{account}} couldn't sign in with its API key.",
+      { account }
+    )
+  }
   if (account) {
     const nextAccount = setup?.nextAccountLabel?.trim()
     // Two logins can share an email; repeating it would read as the same account.
@@ -156,6 +179,20 @@ export function nativeChatSignInNoticeView(
         ),
         busy: false,
         onClick: () => openAntigravitySignInSettings(host)
+      }
+    }
+  }
+  if (input.setup?.apiKeyAccount) {
+    return {
+      signedIn: false,
+      button: {
+        label: t('accounts.apiProvider.editAction', 'Edit API account…'),
+        description: t(
+          'components.native-chat.signInNotice.opensAccountSettings',
+          'Opens Settings → Accounts'
+        ),
+        busy: false,
+        onClick: () => openApiAccountSettings(input.agent)
       }
     }
   }

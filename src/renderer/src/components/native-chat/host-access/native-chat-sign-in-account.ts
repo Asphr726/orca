@@ -130,6 +130,17 @@ export function launchedManagedSignInAccountId(
   return accounts?.some((account) => account.id === launchedAccountId) ? launchedAccountId : null
 }
 
+/** Whether this computer's saved account signs in with an API key, so has no sign-in to offer. */
+export function isApiKeySignInAccount(
+  settings: GlobalSettings | null | undefined,
+  agent: string,
+  accountId: string | null
+): boolean {
+  const accounts =
+    agent === 'codex' ? settings?.codexManagedAccounts : settings?.claudeManagedAccounts
+  return accounts?.some((account) => account.id === accountId && account.apiProvider) === true
+}
+
 /** Display label for the local saved account that sign-in targets (Claude/Codex/Antigravity). */
 export function activeSignInAccountLabel(
   state: {

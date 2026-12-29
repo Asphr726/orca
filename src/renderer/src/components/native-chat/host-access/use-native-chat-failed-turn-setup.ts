@@ -10,6 +10,7 @@ import type { NativeChatHostSetup, NativeChatSignIn } from './native-chat-host-s
 import {
   activeManagedSignInAccountId,
   activeSignInAccountLabel,
+  isApiKeySignInAccount,
   launchedManagedSignInAccountId
 } from './native-chat-sign-in-account'
 
@@ -95,6 +96,9 @@ export function useNativeChatFailedTurnSetup(
     activeSignInAccountLabel({ settings, rateLimits: {} }, { agent, target: LOCAL }, selectedId)
   )
   const signIn = useManagedAccountSignIn(agent, accountId, chat?.failure, chat?.failureRows ?? 0)
+  const apiKeyAccount = useAppStoreKey('settings', (settings) =>
+    isApiKeySignInAccount(settings, agent, accountId)
+  )
   const systemLabel = t('accounts.claude.systemDefault', 'System default')
   // Claude only: a Codex terminal keeps the selected account's home, so its login can't be the system one.
   if (setup && saved?.agent === 'claude' && row.account === 'system' && selectedId) {
@@ -103,6 +107,7 @@ export function useNativeChatFailedTurnSetup(
       signIn: saved.systemSignIn === undefined ? setup.signIn : saved.systemSignIn,
       // No next account named: the selected one can run on this same login.
       signInAccountLabel: systemLabel,
+      apiKeyAccount: undefined,
       switchedToSignInAccount: false
     }
   }
@@ -113,11 +118,17 @@ export function useNativeChatFailedTurnSetup(
     return undefined
   }
   if (!accountId) {
-    return { ...setup, signInAccountLabel: undefined, switchedToSignInAccount: false }
+    return {
+      ...setup,
+      signInAccountLabel: undefined,
+      apiKeyAccount: undefined,
+      switchedToSignInAccount: false
+    }
   }
   return {
     ...setup,
-    signIn,
+    signIn: apiKeyAccount ? null : signIn,
+    apiKeyAccount: apiKeyAccount ? true : undefined,
     signInAccountLabel: label,
     ...(accountId === selectedId
       ? {}

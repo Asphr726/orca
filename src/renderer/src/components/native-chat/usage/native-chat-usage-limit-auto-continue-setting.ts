@@ -6,7 +6,8 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { ClaudeManagedAccount } from '../../../../../shared/agent-accounts/managed-account-types'
 import {
   hasSwitchDestination,
-  switchDestinationBlock
+  switchDestinationBlock,
+  switchesToApiAccounts
 } from '../../../../../shared/agent-accounts/switch-destination'
 import { readPausedAccountIds } from '../../../../../shared/settings/paused-accounts'
 import {
@@ -15,8 +16,8 @@ import {
 } from '../../../../../shared/settings/host-owned-settings'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_SETTING_SECTION_ID } from '../../settings/chat/native-chat-usage-limit-continue-setting-target'
 
-// Signed-in host Claude account ids, or none when fewer than two are proven.
-type ClaudeSignedInIds = readonly { id: string }[]
+// Signed-in host Claude accounts, or none when fewer than two are proven.
+type ClaudeSignedInIds = readonly { id: string; apiProvider?: unknown }[]
 const NO_CLAUDE_IDS: ClaudeSignedInIds = []
 const localClaudeCache = new WeakMap<readonly ClaudeManagedAccount[], ClaudeSignedInIds>()
 let pendingClaude: {
@@ -38,7 +39,7 @@ type SwitchableClaude = {
   apiProvider?: unknown
 }
 const isSignedInHostClaude = (a: SwitchableClaude) =>
-  a.managedAuthRuntime !== 'wsl' && !a.needsSignIn && !a.apiProvider
+  a.managedAuthRuntime !== 'wsl' && !a.needsSignIn
 
 const hasTwoClaude = (accounts: readonly SwitchableClaude[] | undefined) =>
   hasTwo(accounts, isSignedInHostClaude)
@@ -57,7 +58,9 @@ function readLocalClaudeSwitchableEvidence(
     return pendingClaude.promise
   }
   const promise = window.api.claudeAccounts.list().then((state) => {
-    const signedIn = state.accounts.filter(isSignedInHostClaude).map(({ id }) => ({ id }))
+    const signedIn = state.accounts
+      .filter(isSignedInHostClaude)
+      .map(({ id, apiProvider }) => ({ id, ...(apiProvider ? { apiProvider } : {}) }))
     const ids = signedIn.length >= 2 ? signedIn : NO_CLAUDE_IDS
     localClaudeCache.set(roster, ids)
     return ids
@@ -106,6 +109,9 @@ export function useLocalSwitchableAccountEvidence({
             settings?.activeCodexManagedAccountId ??
             null)
           : null
+  )
+  const apiAllowed = useAppStoreKey('settings', (settings) =>
+    settings ? switchesToApiAccounts(settings) : false
   )
   const [loaded, setLoaded] = useState<{
     roster: readonly ClaudeManagedAccount[]
@@ -163,10 +169,10 @@ export function useLocalSwitchableAccountEvidence({
         return false
       }
     }
-    return hasSwitchDestination(codex ?? [], activeId, pausedIds)
+    return hasSwitchDestination(codex ?? [], activeId, pausedIds, apiAllowed)
   }
   const ids = cached ?? (loaded !== null && loaded.roster === claude ? loaded.ids : NO_CLAUDE_IDS)
-  return ids.length >= 2 && hasSwitchDestination(ids, activeId, pausedIds)
+  return ids.length >= 2 && hasSwitchDestination(ids, activeId, pausedIds, apiAllowed)
 }
 
 /** Whether Orca will send the continue itself at the reset, as a usage-limit row shows it. */

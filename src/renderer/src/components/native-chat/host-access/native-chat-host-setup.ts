@@ -35,7 +35,8 @@ import { didLatestAutomaticSwitchMoveTo } from '../../../../../shared/agent-sess
 import { rowsBesideStreamedText } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import {
   activeManagedSignInAccountId,
-  activeSignInAccountLabel
+  activeSignInAccountLabel,
+  isApiKeySignInAccount
 } from './native-chat-sign-in-account'
 import { useNativeChatTerminalSignIn } from './native-chat-terminal-sign-in'
 import { useSavedAccountChat } from './use-native-chat-failed-turn-setup'
@@ -101,6 +102,8 @@ export type NativeChatHostSetup = {
   signInInComposer?: boolean
   /** The saved account this chat's sign-in targets, when known. */
   signInAccountLabel?: string
+  /** That account signs in with an API key: it is edited in Settings, never signed in. */
+  apiKeyAccount?: true
   /** On a failed turn's row, the selection when that turn ran on another account: a person's next message uses it. */
   nextAccountLabel?: string
   /** A chat on this computer whose turns can run on saved accounts; a failed turn's row signs in its own. */
@@ -291,8 +294,11 @@ export function useNativeChatHostSetup(input: NativeChatHostSetupInput): NativeC
   const signInFailureRows = input.startFailures.filter((fact) =>
     isNativeChatSignInFailureKind(fact.kind)
   ).length
+  const apiKeyAccount = useAppStoreKey('settings', (settings) =>
+    isApiKeySignInAccount(settings, input.agent, accountId)
+  )
   const signIns = useNativeChatSignIn(input, terminal, accountId, signInFailureRows)
-  const { signIn } = signIns
+  const signIn = apiKeyAccount ? null : signIns.signIn
   const savedAccountChat = useSavedAccountChat(input, signInFailureRows, signIns.systemSignIn)
   // Antigravity vault labels only apply when agy's Google login serves this chat (`signIn !== null`).
   const signInAccountLabel =
@@ -313,6 +319,7 @@ export function useNativeChatHostSetup(input: NativeChatHostSetupInput): NativeC
       host: input.target,
       unresolvedFailureRows,
       ...(signInAccountLabel ? { signInAccountLabel } : {}),
+      ...(apiKeyAccount ? { apiKeyAccount: true as const } : {}),
       ...(savedAccountChat ? { savedAccountChat } : {}),
       ...(switchedToSignInAccount ? { switchedToSignInAccount } : {}),
       ...(hostLabel ? { hostLabel } : {})
@@ -326,7 +333,8 @@ export function useNativeChatHostSetup(input: NativeChatHostSetupInput): NativeC
       signInAccountLabel,
       savedAccountChat,
       switchedToSignInAccount,
-      hostLabel
+      hostLabel,
+      apiKeyAccount
     ]
   )
 }

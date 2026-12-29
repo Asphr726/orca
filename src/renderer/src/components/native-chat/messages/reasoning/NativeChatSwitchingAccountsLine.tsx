@@ -137,5 +137,13 @@ export function NativeChatAutomaticSwitchRow({
           '{{from}} is signed out. Switched to {{to}}',
           { from: look.from, to: look.to }
         )
-  return <NativeChatAutomaticSwitchDivider label={label} />
+  return (
+    <NativeChatAutomaticSwitchDivider
+      label={
+        look.billedByProvider
+          ? `${label} · ${t('components.native-chat.notices.billedByProvider', 'billed by the API provider')}`
+          : label
+      }
+    />
+  )
 }
