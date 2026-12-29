@@ -188,7 +188,14 @@ export async function createRestartHarness(input: Parameters<typeof seedRestartS
       recoveryCapsule: capsule,
       logger: createStructuredAgentSessionLogger(),
       agents: claudeAndCodexDeclared(),
-      journalDatabase
+      journalDatabase,
+      usageLimitAutoContinue: {
+        isEnabled: () => false,
+        isAccountSwitchingEnabled: () => false,
+        subscribe: () => () => {},
+        isWorkspaceAsleep: () => false,
+        startsPaidUse: (record) => input.startsPaidUse?.(record.sessionId) === true
+      }
     },
     sessionsMap,
     {

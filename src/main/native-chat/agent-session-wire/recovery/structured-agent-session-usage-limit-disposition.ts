@@ -119,6 +119,8 @@ export function usageLimitCutContinuable(
     record.location.executionHostId === host.store.hostId &&
     !usageLimitAsleep(host.usageLimitAutoContinue, record) &&
     host.usageLimitAutoContinue?.isSupersededRun?.(id, cut.turnEndedAt) !== true &&
+    // Held, not ended: it goes on by itself once a subscription is selected again.
+    (selected || host.usageLimitAutoContinue?.startsPaidUse?.(record) !== true) &&
     isUsageLimitChatOpen(host.store, id) &&
     !cancelsCut(record.usageLimitContinueCancel, cut)
   )

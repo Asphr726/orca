@@ -46,6 +46,7 @@ function releasedOpenAwakeRecord(
       rec.location.workspaceId,
       rec.location.executionHostId
     ) &&
+    !host.deps.usageLimitAutoContinue?.startsPaidUse?.(rec) &&
     !host.deps.isWorkspaceGone?.(rec.location.workspaceId, rec.location.executionHostId)
     ? rec
     : null

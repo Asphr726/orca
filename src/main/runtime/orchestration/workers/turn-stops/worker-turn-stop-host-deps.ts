@@ -1,4 +1,5 @@
 import { startUnrefTimeout } from '#shared/timers/unref-timeout'
+import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { backgroundWaitReportDeps } from './worker-background-wait-rows'
 import {
   ChatWorkerUsageLimitStalls,
@@ -15,9 +16,18 @@ export function hostWorkerTurnStopDeps(
   | 'chatWaitsOnBackground'
   | 'chatRunsInTurnBackgroundCommand'
   | 'backgroundStopRequestedSince'
+  | 'chatStartsPaidUse'
   | 'usageLimitStall'
 > {
-  return { ...backgroundWaitReportDeps(), usageLimitStall: usageLimitStallTimers(deps) }
+  return {
+    ...backgroundWaitReportDeps(),
+    chatStartsPaidUse: (sessionId) => {
+      const host = getStructuredAgentSessionHost()?.deps
+      const record = host?.store.getRecord(sessionId)
+      return !!record && host?.usageLimitAutoContinue?.startsPaidUse?.(record) === true
+    },
+    usageLimitStall: usageLimitStallTimers(deps)
+  }
 }
 
 /** This process's stall timers; `deps` is read once, at the first arm. */

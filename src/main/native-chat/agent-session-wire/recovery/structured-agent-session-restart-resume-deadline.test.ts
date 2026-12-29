@@ -89,6 +89,25 @@ describe('restart resume bounded post-handover deadline invariants', () => {
     expect(remainingFailures.some((row) => row.sessionId === 'chat-stuck')).toBe(false)
   })
 
+  it('leaves a chat that would start paid use to a person when Orca resumes by itself', async () => {
+    const harness = await createRestartHarness({
+      sessions: [
+        { sessionId: 'chat-plan', behavior: 'accept' },
+        { sessionId: 'chat-paid', behavior: 'accept' }
+      ],
+      answerWaitMs: 300,
+      startsPaidUse: (sessionId) => sessionId === 'chat-paid'
+    })
+
+    await harness.restartResume.continueAfterRestart(undefined, 'owner-1', undefined, {
+      automatic: true
+    })
+    expect([...harness.handedOverSessions]).toEqual(['chat-plan'])
+
+    await harness.restartResume.continueAfterRestart(['chat-paid'], 'owner-1')
+    expect([...harness.handedOverSessions]).toEqual(['chat-plan', 'chat-paid'])
+  })
+
   it('moves durable dispatchState pending -> unknown only when handedOverAt is set, leaving host-held sends untouched', async () => {
     const root = await mkdtemp(join(tmpdir(), 'orca-restart-held-'))
     roots.push(root)

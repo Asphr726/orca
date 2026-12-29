@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { holdWslDistroStopped } from '../../../wsl/filesystem/wsl-stopped-distro-hold'
 import { usageLimitContinueHostCalls } from './structured-agent-session-usage-limit-goal-resume'
 import { sendDueUsageLimitContinues } from './structured-agent-session-usage-limit-send'
+import { chatStartsPaidUse } from '../../../providers/accounts/unattended-paid-use'
+import { usageLimitCutContinuable } from './structured-agent-session-usage-limit-disposition'
 import { runUsageLimitContinueSweep } from './structured-agent-session-usage-limit-sweep'
 import type { UsageLimitContinueDeps } from './structured-agent-session-usage-limit-continue-deps'
 import type { UsageLimitAccountHolds } from './structured-agent-session-usage-limit-account-hold'
@@ -177,6 +179,50 @@ describe('sendDueUsageLimitContinues restart cap', () => {
     expect(held).toEqual(['wsl'])
     expect([...restarts.keys()]).toEqual(['windows'])
   })
+})
+
+describe('unattended continues and billed accounts', () => {
+  const accounts = [
+    { id: 'plan' },
+    { id: 'api', apiProvider: { baseUrl: 'https://api.example' } },
+    { id: 'other-api', apiProvider: { baseUrl: 'https://other.example' } }
+  ]
+
+  it.each([
+    { ranOn: 'plan', selected: 'api', optedIn: false, continues: false },
+    { ranOn: 'other-api', selected: 'api', optedIn: false, continues: false },
+    { ranOn: 'api', selected: 'api', optedIn: false, continues: true },
+    { ranOn: 'plan', selected: 'api', optedIn: true, continues: true },
+    { ranOn: 'plan', selected: 'plan', optedIn: false, continues: true }
+  ])(
+    'continues=$continues for a chat limited on $ranOn with $selected selected, opted in: $optedIn',
+    ({ ranOn, selected, optedIn, continues }) => {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: supplies the fields the paid-use rule reads.
+      const settings = {
+        automaticAccountSwitching: true,
+        automaticSwitchingToApiAccounts: optedIn,
+        claudeManagedAccounts: accounts,
+        activeClaudeManagedAccountId: selected
+      } as unknown as Parameters<typeof chatStartsPaidUse>[0]
+      const base = makeRecord('chat')
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: supplies the fields the paid-use rule reads.
+      const record = {
+        ...base,
+        location: { ...base.location, wslDistro: null },
+        launchedAccount: { accountId: ranOn, ...(ranOn === 'plan' ? {} : { apiProvider: true }) }
+      } as unknown as AgentSessionRecord
+      const cut = { turnItemId: 'cut', resetsAt: RESET_AT, turnEndedAt: RESET_AT - 1000, chain: 0 }
+      const { deps } = makeTestHarness({
+        records: new Map([['chat', record]]),
+        cuts: new Map(),
+        superseded: new Set()
+      })
+      deps.host.usageLimitAutoContinue!.startsPaidUse = (chat) => chatStartsPaidUse(settings, chat)
+
+      expect(usageLimitCutContinuable(deps.host, 'chat', cut)).toBe(continues)
+      expect(usageLimitCutContinuable(deps.host, 'chat', cut, true)).toBe(true)
+    }
+  )
 })
 
 describe('superseded scheduled automation sessions', () => {

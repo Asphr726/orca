@@ -268,7 +268,9 @@ export class WorkerBackgroundWaits {
       // A task the person stopped ended by their hand: there's nothing for the agent to pick up.
       if (
         !heldTurnFinished(row, wait.since) ||
-        (sessionId && this.deps.backgroundStopRequestedSince?.(sessionId, wait.since))
+        (sessionId && this.deps.backgroundStopRequestedSince?.(sessionId, wait.since)) ||
+        // Its coordinator hears of the finish instead.
+        (sessionId && this.deps.chatStartsPaidUse?.(sessionId))
       ) {
         return
       }

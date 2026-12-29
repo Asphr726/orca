@@ -72,7 +72,10 @@ export const BOT_KICKOFF_METHODS = [
       })
       // The bot's page opens this, at launch too: a kickoff that ended silent gets its one retry.
       const bot = current()
-      if (bot && of === 'owner') {
+      const host = bot?.chatSessionId ? (await requireStructuredHost(runtime)).deps : undefined
+      const record = bot?.chatSessionId && host?.store.getRecord(bot.chatSessionId)
+      const billed = record && host?.usageLimitAutoContinue?.startsPaidUse?.(record)
+      if (bot && of === 'owner' && !billed) {
         void retryBotKickoff(bot, {
           ...kickoffReads(runtime),
           send: (botId) => chats.sendToChat(botId, 'owner', botFirstKickoff(bot), 'bot-created')

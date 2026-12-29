@@ -54,6 +54,7 @@ export async function seedRestartSessions(input: {
   }[]
   answerWaitMs: number
   fastDispatchedTimeout?: true
+  startsPaidUse?: (sessionId: string) => boolean
   onPublishStatus?: (sessionId: string, phase: string | undefined) => void
 }) {
   const root = await mkdtemp(join(tmpdir(), 'orca-restart-deadline-'))

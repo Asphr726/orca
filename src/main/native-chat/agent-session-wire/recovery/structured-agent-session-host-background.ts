@@ -167,6 +167,9 @@ export function start(
         const record = store.getRecord(id)
         const live = attempts.get(id)
         const attempt = live?.identity === key ? live : undefined
+        if (record && auto?.startsPaidUse?.(record)) {
+          return false
+        }
         // An unconfirmed final send may already have started the continuation.
         const guardsClear = () =>
           !attempt?.unconfirmed &&

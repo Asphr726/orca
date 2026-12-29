@@ -241,6 +241,8 @@ export type StructuredAgentSessionHostDeps = {
       provider: AgentSessionRecord['provider'],
       home: AccountHome
     ) => Promise<UsageLimitAccountScope | undefined>
+    /** Continuing this chat unattended would bill an API account it did not already run on. */
+    startsPaidUse?: (record: AgentSessionRecord) => boolean
     /** Synchronous witness of every source `accountUsage` reads; an attribution holds while it does. */
     accountWitness?: (provider: AgentSessionRecord['provider']) => string
     /** The saved account a start of this chat would launch on now, where one home holds several

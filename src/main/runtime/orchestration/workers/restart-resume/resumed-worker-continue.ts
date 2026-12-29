@@ -17,6 +17,8 @@ export type ResumedWorker = {
   agent: TuiAgent
   /** Its composer was seen up already, so the prompt goes now. */
   agentReady: boolean
+  /** Its conversation's file as the terminal it lost reported it. */
+  transcriptPath?: string
 }
 
 /** Sends the continue prompt; a worker that does not take it is reported resting, so mail continues it. */
@@ -26,6 +28,7 @@ export async function continueResumedWorker(
     | 'getDb'
     | 'waitForAgentReady'
     | 'sendPrompt'
+    | 'startsPaidUse'
     | 'reportResting'
     | 'reportContinueWithheld'
     | 'setTimer'
@@ -60,8 +63,9 @@ export async function continueResumedWorker(
 /** A pane started again in place takes input only once its new process is attached and its agent up. */
 async function continueWhenReady(
   deps: Parameters<typeof continueResumedWorker>[0],
-  { dispatchId, handle, agent, agentReady }: ResumedWorker
+  worker: ResumedWorker
 ): ReturnType<typeof deps.sendPrompt> {
+  const { dispatchId, handle, agent, agentReady } = worker
   const deadline = Date.now() + RESTART_CONTINUE_BUDGET_MS
   while (!agentReady && !(await deps.waitForAgentReady(handle, agent))) {
     if (Date.now() >= deadline) {
@@ -73,6 +77,9 @@ async function continueWhenReady(
   // Stopped during the wait: the stop owns the outcome, and the agent is not asked to go on.
   if (!db || !isWorkerRestartResumeOpen(db, dispatchId)) {
     return true
+  }
+  if (deps.startsPaidUse?.(worker)) {
+    throw new Error('restart_resume_account_billed')
   }
   // Sent once, even when it fails: a send can fail after writing, and a second paste could stack
   // a duplicate turn or double the composer text.

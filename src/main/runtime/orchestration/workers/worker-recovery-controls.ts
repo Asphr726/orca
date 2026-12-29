@@ -1,3 +1,4 @@
+import { resumedTerminalStartsPaidUse } from '../../terminal/recovery/resumed-terminal-paid-use'
 import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import { TerminalOrphanAdoption } from '../../terminal/adoption/terminal-orphan-adoption'
 import { SshRelayRecovery } from '../../workspaces/ssh-relay-recovery'
@@ -173,6 +174,7 @@ function createRestartResume({ window, host, mobileTerminals, workers }: WorkerR
   const resume = new TerminalWorkerRestartResume({
     ...reopenedWorkerTerminals(host.service, mobileTerminals),
     resumeWorkOnRestart: () => host.store?.getSettings?.()?.nativeChatResumeWorkOnRestart === true,
+    startsPaidUse: (worker) => resumedTerminalStartsPaidUse(host.service, worker),
     reportResting: (paneKey) => workers.terminalWorkerTurnStops.reportRestingPane(paneKey, true),
     reportContinueWithheld: (dispatchId, handle, hold) =>
       workers.unconfirmedWorkerStarts.reportWithheldContinue(dispatchId, handle, hold),

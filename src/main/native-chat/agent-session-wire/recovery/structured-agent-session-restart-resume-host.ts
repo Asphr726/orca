@@ -53,7 +53,13 @@ type LiveSession = StructuredAgentSessionRestartOfferSession
 export function createStructuredAgentSessionRestartResume(
   deps: Pick<
     StructuredAgentSessionHostDeps,
-    'store' | 'adapter' | 'recoveryCapsule' | 'logger' | 'agents' | 'journalDatabase'
+    | 'store'
+    | 'adapter'
+    | 'recoveryCapsule'
+    | 'logger'
+    | 'agents'
+    | 'journalDatabase'
+    | 'usageLimitAutoContinue'
   >,
   sessions: ReadonlyMap<string, LiveSession>,
   surfaces: StructuredAgentSessionRestartResumeSurfaces
@@ -139,6 +145,12 @@ export function createStructuredAgentSessionRestartResume(
       (await deriveAtSend([marker], 'may-be-held')).candidates.length === 1
   }
 
+  /** Orca's own Resume may not start paid use; the offer then waits for a person. */
+  const startsPaidUse = (sessionId: string): boolean => {
+    const record = deps.store.getRecord(sessionId)
+    return record !== null && deps.usageLimitAutoContinue?.startsPaidUse?.(record) === true
+  }
+
   /** Reserve then continue under the shared host-wide startup limit. */
   const run = async (
     sessionIds: readonly string[] | undefined,
@@ -160,7 +172,10 @@ export function createStructuredAgentSessionRestartResume(
     const derived = await derive(markers, 'may-be-held')
     retireSuperseded(derived.superseded)
     const eligible = restartRowsFor(derived.candidates, audience).filter(
-      (candidate) => requested.has(candidate.sessionId) && candidate.recordedAt >= recordedSince
+      (candidate) =>
+        requested.has(candidate.sessionId) &&
+        candidate.recordedAt >= recordedSince &&
+        !(automatic && startsPaidUse(candidate.sessionId))
     )
     progress.skipExcluded(sessionIds ?? [], eligible)
     if (eligible.length === 0) {
@@ -244,7 +259,9 @@ export function createStructuredAgentSessionRestartResume(
           const started = await startStructuredAgentSessionContinuation(
             continuationDeps(
               continuationHost,
-              () => continuationHost.stillResumable(marker),
+              async () =>
+                !(options?.automatic && startsPaidUse(marker.sessionId)) &&
+                (await continuationHost.stillResumable(marker)),
               verdictTracker
             ),
             marker.sessionId,

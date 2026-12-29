@@ -3,6 +3,7 @@
 import { paneIdentityKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeTerminalPromptSubmitHold } from '../../../../../shared/terminal/runtime/runtime-terminal-send-contract'
+import type { ResumedTerminal } from '../../../terminal/recovery/resumed-terminal-paid-use'
 import { continueResumedWorker } from './resumed-worker-continue'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { noteQuestionEdge } from '../../db/messages/question-edges'
@@ -44,6 +45,8 @@ export type TerminalWorkerRestartResumeDeps = {
     prompt: string,
     operationId: string
   ) => Promise<boolean | 'unobserved' | { withheldFor: RuntimeTerminalPromptSubmitHold }>
+  /** The resumed worker would bill an API account it did not already run on. */
+  startsPaidUse?: (worker: ResumedTerminal) => boolean
   /** The continue prompt waits unsent behind a dialog or typing: its coordinator is told once. */
   reportContinueWithheld: (
     dispatchId: string,
@@ -313,6 +316,7 @@ export abstract class RestartResumeHolds {
       handle,
       paneKey: authority.paneKey,
       agent: worker.claim.session.agent,
+      transcriptPath: worker.claim.session.providerSession.transcriptPath,
       agentReady
     })
     return true

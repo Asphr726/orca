@@ -141,6 +141,8 @@ export type WorkerTurnStopReportDeps = {
   chatRunsInTurnBackgroundCommand?: (sessionId: string) => boolean
   /** A person stopped this chat's background work at or after `since`. */
   backgroundStopRequestedSince?: (sessionId: string, since: number) => boolean
+  /** Waking this chat would bill an API account it did not already run on. */
+  chatStartsPaidUse?: (sessionId: string) => boolean
   /** Subscribe to live background-stop requests so pending fallback wakes settle durably at once. */
   onBackgroundStopRequested?: (listener: (sessionId: string) => void) => () => void
   /** Binds the runtime's pending-fallback check into `chatWaitsOnBackground`. */

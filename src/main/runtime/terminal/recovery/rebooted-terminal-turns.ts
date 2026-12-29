@@ -18,6 +18,7 @@ import { findPaneSleepingRecord } from '../../session-lifecycle/projection/pane-
 import { storedPaneBindingIn } from '../../session-lifecycle/projection/stored-pane-binding'
 import { waitForWorkerAgentReady } from '../wait/launched-agent-composer-readiness'
 import { isPtyIdMintedForAnotherWorkspace } from './foreign-pane-bindings'
+import { resumedTerminalStartsPaidUse } from './resumed-terminal-paid-use'
 
 type RecoveryHost = {
   runtime: OrcaRuntimeService
@@ -162,6 +163,12 @@ async function recoverTurn(
             !now.sessionBoundary ||
             !agentProviderSessionsEqual(agent, now.providerSession, providerSession))
       )
+  ) {
+    return
+  }
+  const { transcriptPath } = providerSession
+  if (
+    resumedTerminalStartsPaidUse(runtime, { agent, paneKey, transcriptPath, previousPtyId: old })
   ) {
     return
   }

@@ -1,4 +1,5 @@
 import { automaticHostPick } from '../../../providers/accounts/host-account-mutation-queue'
+import { switchesToApiAccounts } from '#shared/agent-accounts/switch-destination'
 import { usageSignedOutAt } from '#shared/agent-usage/rate-limits/usage-sign-out'
 import type { SwitchProvider } from '../../../../shared/agent-accounts/usage-limited-switch'
 import { withTimeoutResult } from '../../../../shared/concurrency/promise-timeout-fallback'
@@ -115,6 +116,9 @@ export function switchTargetHold(
     }
     const selected = account === undefined ? (launchAccount?.() ?? null) : account
     const { auth, reading } = managedReading(selected, service, s)
+    if (auth?.apiProvider && !switchesToApiAccounts(s)) {
+      return null
+    }
     return evalHold(
       selected,
       reading,
