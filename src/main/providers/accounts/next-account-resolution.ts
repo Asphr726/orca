@@ -127,6 +127,8 @@ export type NextHostAccountResolution =
       skipped?: SkippedAccountCandidate[]
       /** Usage ids of the accounts among them without a current reading. */
       unread?: ReadonlySet<string>
+      /** One of the `unread` cools down only by a guess, so it may have room again. */
+      guessed?: true
       cooldownRoom?: CooldownRoom
     }
 
@@ -197,6 +199,7 @@ export async function resolveNextHostAccount(input: {
   const effCd = cs && effectiveProviderCooldowns(cs, provider, observations, now)
   const cooldownIndex = codec.indexProviderCooldowns(provider, effCd)
   const unread = new Set<string>()
+  let guessed = false
   const coolingDown: CoolingDownCandidate[] = []
   const names = settings.managedAccountDisplayNames
   const flags: Record<Exclude<SkippedAccountCandidate['reason'], 'couldNotCheck'>, boolean> &
@@ -328,6 +331,10 @@ export async function resolveNextHostAccount(input: {
         })
       ) {
         unread.add(candidateKey)
+        guessed ||= payers.some((payer) => {
+          const marks = payer && cooldownIndex.get(codec.cooldownPayerMapKey(payer))
+          return marks?.some(({ key, until }) => until > now && fallback?.[key] !== undefined)
+        })
       }
       skip(account, 'coolingDown')
       coolingDown.push({ payers, reading: usage === 'spent' ? latest : null })
@@ -361,7 +368,9 @@ export async function resolveNextHostAccount(input: {
           now
         )
       : undefined
-  const details = skipped.length ? { skipped, ...(unread.size && { unread }) } : {}
+  const details = skipped.length
+    ? { skipped, ...(unread.size && { unread }), ...(guessed && { guessed }) }
+    : {}
   return { reason, ...details, ...(cooldownRoom ? { cooldownRoom } : {}) }
 }
 

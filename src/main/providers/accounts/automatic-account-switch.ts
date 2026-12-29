@@ -271,7 +271,8 @@ export async function switchAccountAfterLimit(
       assertCurrent()
       reread = !read.ok ? 'timeout' : 'candidate' in next ? 'helped' : 'no_help'
     }
-    if (toApi && 'reason' in next) {
+    // Paid use needs every subscription known to be spent, not guessed or still being read.
+    if (toApi && 'reason' in next && reread !== 'timeout' && !next.guessed) {
       const paid = await search(true)
       assertCurrent()
       next = 'candidate' in paid || next.reason === 'no-other-account' ? paid : next

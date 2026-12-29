@@ -435,6 +435,8 @@ it('moves onto a paid API account only with its own opt-in and after every subsc
     has: async () => true,
     remove: async () => {}
   })
+  const usage = new RateLimitService()
+  const cachedAccountUsage = usage.cachedAccountUsage.bind(usage)
   try {
     const { settings: base, accounts, transcriptPath } = makeCodexFixture(root, ['a', 'b'])
     const paid: CodexManagedAccount = {
@@ -451,7 +453,11 @@ it('moves onto a paid API account only with its own opt-in and after every subsc
       ...paid,
       apiProvider: paid.apiProvider!
     })
-    const run = async (from: 'a' | 'p', over: Partial<typeof base>) => {
+    const run = async (
+      from: 'a' | 'p',
+      over: Partial<typeof base>,
+      readOtherAccounts?: () => Promise<void>
+    ) => {
       const home = (from === 'a' ? accounts[0] : paid).managedHomePath
       let settings = {
         ...base,
@@ -475,7 +481,7 @@ it('moves onto a paid API account only with its own opt-in and after every subsc
           saveState: (patch) => {
             settings = { ...settings, ...patch }
           },
-          rateLimits: null,
+          rateLimits: readOtherAccounts ? { cachedAccountUsage, readOtherAccounts } : null,
           launchEnv: () => ({}),
           launchHome: async () => ({ variable: 'CODEX_HOME', path: home }),
           transcript: async () => transcriptPath,
@@ -498,6 +504,19 @@ it('moves onto a paid API account only with its own opt-in and after every subsc
       movedTo: 'Relay',
       billedByProvider: true
     })
+    // A cooldown Orca only guessed, or a usage read that has not ended, proves nothing spent.
+    const guess = { accountFallbackCooldowns: { codex: { b: NOW + HOUR } } }
+    expect(await run('a', { ...spentB, ...optIn, ...guess })).toHaveProperty('reasons')
+    vi.useFakeTimers()
+    const read = vi.fn(() => new Promise<void>(() => {}))
+    const unanswered = run('a', { ...spentB, ...optIn }, read)
+    await vi.waitFor(() => expect(read).toHaveBeenCalled())
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await unanswered).toMatchObject({
+      reread: 'timeout',
+      reasons: [{ reason: 'all-cooling-down' }]
+    })
+    vi.useRealTimers()
     expect(
       await run('a', { ...spentB, ...optIn, pausedAccounts: { codex: ['p'] } })
     ).toHaveProperty('reasons')
