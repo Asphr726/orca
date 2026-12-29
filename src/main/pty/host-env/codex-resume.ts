@@ -7,7 +7,10 @@ import { SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV } from '#shared/agent-launch/s
 import { dropAgentResumeArgvFromCommand } from '#shared/agent-launch/startup/agent-resume-argv-drop'
 import { POWERSHELL_PROGRAM_CALL_OPERATOR } from '#shared/agent-launch/startup/powershell-call-operator'
 import type { CodexAccountSelectionTarget } from '#shared/agent-accounts/codex/codex-selection-lane'
-import { dropUnverifiedCodexResumeArgv } from '../../codex/history/resume/codex-unverified-resume-launch'
+import {
+  dropUnverifiedCodexResumeArgv,
+  UNVERIFIED_CODEX_RESUME_ERROR
+} from '../../codex/history/resume/codex-unverified-resume-launch'
 import type { CodexSessionResumePreparation } from '../../codex/history/resume/codex-session-resume-home'
 import { CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE, codexHomePathsEqual } from './codex-home'
 import type { PrepareCodexSessionResume } from './types'
@@ -20,6 +23,7 @@ export type CodexResumeLaunch = {
   command: string | undefined
   notifyResumeUnavailable: boolean
   droppedResumeArgv: boolean
+  forkedResumeArgv?: true
   providerSession: AgentProviderSessionMetadata | null
 }
 
@@ -128,9 +132,11 @@ export function resolveCodexResumeLaunch(
   return preparation.preparation.then((prepared) => {
     const providerSession = preparation.providerSession
     if (prepared?.outcome !== 'fresh') {
+      const fork = prepared?.forkConversation === true && command !== undefined
       return {
         codexResumeHome: prepared ?? null,
-        command,
+        command: fork ? codexForkCommand(command, providerSession) : command,
+        ...(fork ? { forkedResumeArgv: true as const } : {}),
         notifyResumeUnavailable: false,
         droppedResumeArgv: false,
         providerSession
@@ -152,6 +158,14 @@ export function resolveCodexResumeLaunch(
       providerSession
     }
   })
+}
+
+function codexForkCommand(command: string, providerSession: AgentProviderSessionMetadata): string {
+  const drop = dropAgentResumeArgvFromCommand({ command, agent: 'codex', providerSession })
+  if (drop.status === 'dropped') {
+    return `${drop.command} fork ${providerSession.id}`
+  }
+  throw new Error(UNVERIFIED_CODEX_RESUME_ERROR)
 }
 
 /** The fresh line a dropped resume runs, minus PowerShell's `&`, so any shell resumes the record. */
@@ -179,7 +193,14 @@ export function stripSequencedStartupResumeArgv<T extends Record<string, string>
   launch: CodexResumeLaunch
 ): T {
   const sequenced = env?.[SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV]
-  if (!env || !sequenced || !launch.droppedResumeArgv || !launch.providerSession) {
+  if (!env || !sequenced || !launch.providerSession) {
+    return env
+  }
+  if (launch.forkedResumeArgv) {
+    const command = codexForkCommand(sequenced, launch.providerSession)
+    return { ...env, [SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV]: command }
+  }
+  if (!launch.droppedResumeArgv) {
     return env
   }
   const drop = dropAgentResumeArgvFromCommand({

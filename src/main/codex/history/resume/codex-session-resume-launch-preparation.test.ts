@@ -389,4 +389,58 @@ describe('R1490 real-start Codex resume routing', () => {
       Object.defineProperty(process, 'platform', { configurable: true, value: realPlatform })
     }
   })
+
+  it('keeps a plain resume with whoever paid for the thread and copies it only for a chosen restart', async () => {
+    const env = await setupSeededHomes()
+    const markApiAccount = (home: string) =>
+      writeFile(
+        join(home, 'orca-api-provider.json'),
+        JSON.stringify({
+          version: 1,
+          agent: 'codex',
+          name: 'Relay',
+          baseUrl: 'https://relay.example.test/v1',
+          model: 'relay-model',
+          keyAccount: 'acc.rev'
+        })
+      )
+    const providerSession = {
+      key: 'session_id' as const,
+      id: THREAD_ID,
+      transcriptPath: env.rolloutA
+    }
+    const { prepareCodexSessionResumeForLaunch: prepare } =
+      createCodexSessionResumeLaunchPreparation({
+        getRuntimeHome: () => env.runtimeHome,
+        getSettings: env.getSettings,
+        now: () => NOW
+      })
+    const restore = () => prepare({ providerSession, target: { runtime: 'host' } })
+    const restart = () =>
+      prepare({ providerSession, target: { runtime: 'host' }, useSelectedAccount: true })
+
+    // A login's thread while an API account is selected.
+    await markApiAccount(env.homeB)
+    const kept = await restore()
+    expect(kept).toMatchObject({ outcome: 'resume', codexHomePath: env.homeA })
+    expect(kept).not.toHaveProperty('forkConversation')
+    expect(await restart()).toMatchObject({ codexHomePath: env.homeB, forkConversation: true })
+
+    // An API account's thread while a login is selected, then after that account is removed.
+    await writeFile(
+      env.rolloutA,
+      `{"type":"session_meta","payload":{"id":"${THREAD_ID}","model_provider":"orca_api"}}\n`
+    )
+    await markApiAccount(env.homeA)
+    env.setSettings({
+      activeCodexManagedAccountId: 'acc-c',
+      activeCodexManagedAccountIdsByRuntime: { host: 'acc-c', wsl: {} }
+    })
+    expect(await restore()).toMatchObject({ outcome: 'resume', codexHomePath: env.homeA })
+    expect(await restart()).toMatchObject({ codexHomePath: env.homeC, forkConversation: true })
+    await rm(join(env.homeA, 'orca-api-provider.json'))
+    await expect(restore()).rejects.toMatchObject({
+      data: { apiProviderRefusal: 'thread-account-gone' }
+    })
+  })
 })

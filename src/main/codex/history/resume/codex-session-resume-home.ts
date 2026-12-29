@@ -21,6 +21,8 @@ export type CodexSessionResumePreparation =
       codexHomePath: string
       reconcileSharedRuntimeAuth?: boolean
       windowsRestartKeptOldAccount?: boolean
+      /** The home runs another provider than the thread's, so `codex fork` continues a copy there. */
+      forkConversation?: true
       /** Synchronous pre-dispatch check verifying selection and owner eligibility on fresh dispatch. */
       validateDispatch?: (launchCodexHomePath: string | null) => void
     }

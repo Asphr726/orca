@@ -1,4 +1,8 @@
-import { trustedCodexResumeHomes } from './codex-session-resume-home'
+import { findTrustedCodexSessionResume, trustedCodexResumeHomes } from './codex-session-resume-home'
+import { ApiProviderRefusalError } from '#shared/agent-accounts/api-provider-account'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
+import { CODEX_API_PROVIDER_ID } from '../../../providers/accounts/api-provider/codex-api-provider-config'
+import { readCodexRolloutModelProvider } from '../rollouts/codex-rollout-session-meta'
 import { prepareCodexPinnedLaunchHome as prepareCodexPinnedLaunchHomeWithDeps } from './codex-pinned-launch-home-preparation'
 import { prepareCodexSessionResume } from './codex-session-resume-preparation'
 import {
@@ -99,7 +103,7 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     const automaticSwitching = initialSettings.automaticAccountSwitching === true
     const sharingEnabled = isCodexHistorySharedAcrossAccounts(initialSettings)
     const preserveSourceHome = args.useSelectedAccount === false
-    const effectiveUseSelectedAccount =
+    let effectiveUseSelectedAccount =
       args.useSelectedAccount === true
         ? sharingEnabled
         : !preserveSourceHome && automaticSwitching && sharingEnabled
@@ -126,6 +130,8 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     let expectedSelectedAccountId: string | null | undefined
     let requireEligibleAutomaticAccount = false
     let requireCrossHomeSharing = false
+    let forkConversation = false
+    const accountChosen = args.useSelectedAccount === true || args.accountRestart !== undefined
     const assertAutomaticOwnerEligible = (launchCodexHomePath: string | null): void =>
       assertCodexAutomaticResumeOwnerEligible({
         launchCodexHomePath,
@@ -136,14 +142,30 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
         observations: observations(),
         now: (deps.now ?? Date.now)()
       })
-    const preparation = await prepareCodexSessionResume({
+    const lookup = {
       sessionId: args.providerSession.id,
-      transcriptPath,
       trustedCodexHomes: trustedHomes,
       getSelectedAccountCodexHome: () => selectedAccountCodexHome,
       systemCodexHomePath: systemHomePath,
-      sharedRuntimeCodexHomePath: getOrcaManagedCodexHomePath(),
+      sharedRuntimeCodexHomePath: getOrcaManagedCodexHomePath()
+    }
+    const runsOnApi = async (rollout: string): Promise<boolean> =>
+      (await readCodexRolloutModelProvider(rollout)) === CODEX_API_PROVIDER_ID
+    const preparation = await prepareCodexSessionResume({
+      ...lookup,
+      transcriptPath,
       resolveVerifiedResumeHome: async (sessionSource) => {
+        const apiThread = await runsOnApi(sessionSource.transcriptPath)
+        // Another provider bills the thread there, and it needs a copy to continue.
+        const changesProvider = (home: string): boolean =>
+          isApiProviderHome(home) !== apiThread ||
+          (apiThread &&
+            normalizeRuntimePathForComparison(home) !==
+              normalizeRuntimePathForComparison(sessionSource.homePath))
+        let staysOnOwner = !accountChosen && changesProvider(targetHome)
+        if (staysOnOwner) {
+          effectiveUseSelectedAccount = false
+        }
         const posixRestart = process.platform !== 'win32' ? args.accountRestart : undefined
         const originalOwner = args.accountRestart
         const originalHomes =
@@ -219,8 +241,13 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
             now
           })
           ;({ selectedAccountCodexHome, targetHome } = resolved)
-          expectedSelectedAccountId = posixRestart ? undefined : resolved.owner
-          requireEligibleAutomaticAccount = true
+          staysOnOwner = !accountChosen && changesProvider(targetHome)
+          if (staysOnOwner) {
+            effectiveUseSelectedAccount = false
+          } else {
+            expectedSelectedAccountId = posixRestart ? undefined : resolved.owner
+            requireEligibleAutomaticAccount = true
+          }
         }
         if (posixRestart) {
           const current = runtimeHome.resolveSelectedHostAccountCodexHomePathForResume()
@@ -266,7 +293,7 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
             deps.getSettings()
           )
         }
-        const resumeHome = effectiveUseSelectedAccount
+        let resumeHome = effectiveUseSelectedAccount
           ? await prepareCodexAccountRestartResume({
               sourceHome: sessionSource.homePath,
               transcriptPath: sessionSource.transcriptPath,
@@ -276,7 +303,20 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
           : migrated.useRealCodexHome
             ? systemHomePath
             : sessionSource.homePath
-        if (!effectiveUseSelectedAccount && automaticSwitching) {
+        if (staysOnOwner && isApiProviderHome(resumeHome) !== apiThread) {
+          if (apiThread) {
+            throw new ApiProviderRefusalError('thread-account-gone')
+          }
+          // A shared history also lists a login's thread under API accounts.
+          resumeHome = await prepareCodexAccountRestartResume({
+            sourceHome: sessionSource.homePath,
+            transcriptPath: sessionSource.transcriptPath,
+            targetHome: systemHomePath,
+            systemCodexHomePath: systemHomePath
+          })
+        }
+        forkConversation = !staysOnOwner && changesProvider(resumeHome)
+        if (!effectiveUseSelectedAccount && automaticSwitching && !staysOnOwner) {
           if (isHomeBlocked(resumeHome)) {
             throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
           }
@@ -298,10 +338,19 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
       throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
     }
     if (preparation.outcome === 'fresh') {
+      // A removed API account takes its home along; a shared copy still tells who billed the thread.
+      const copy =
+        !accountChosen && preparation.claimedCodexProvenance
+          ? await findTrustedCodexSessionResume({ ...lookup, transcriptPath: undefined })
+          : null
+      if (copy && (await runsOnApi(copy.transcriptPath))) {
+        throw new ApiProviderRefusalError('thread-account-gone')
+      }
       return preparation
     }
     return {
       ...preparation,
+      ...(forkConversation ? { forkConversation: true as const } : {}),
       ...(keptOldAccount ? { windowsRestartKeptOldAccount: true } : {}),
       ...(requireEligibleAutomaticAccount || requireCrossHomeSharing
         ? { validateDispatch: assertAutomaticOwnerEligible }

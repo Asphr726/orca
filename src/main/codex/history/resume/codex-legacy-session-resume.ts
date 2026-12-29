@@ -1,3 +1,6 @@
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
+import { CODEX_API_PROVIDER_ID } from '../../../providers/accounts/api-provider/codex-api-provider-config'
+import { readCodexRolloutModelProvider } from '../rollouts/codex-rollout-session-meta'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { link, lstat, mkdir } from 'node:fs/promises'
@@ -209,6 +212,13 @@ async function resolveSelectedAccountCodexHomeForResume(
   }
   const targetHome = selected ?? systemHome
   if (isWslUncPath(targetHome) || sameRuntimePath(targetHome, sourceHome)) {
+    return null
+  }
+  // A plain resume never moves a thread onto or off an account its API provider bills.
+  if (
+    isApiProviderHome(targetHome) !==
+    ((await readCodexRolloutModelProvider(args.filePath)) === CODEX_API_PROVIDER_ID)
+  ) {
     return null
   }
   try {

@@ -72,6 +72,12 @@ export async function readCodexRolloutSessionMetaId(
   }
 }
 
+/** The provider a thread is saved with; only a home that defines it can continue the thread. */
+export async function readCodexRolloutModelProvider(filePath: string): Promise<string | null> {
+  const firstLine = await readCodexRolloutFirstLine(filePath)
+  return (firstLine && /"model_provider"\s*:\s*"([^"]+)"/.exec(firstLine)?.[1]) || null
+}
+
 export type CodexRolloutInternalSourceCheck = 'internal' | 'other' | 'missing'
 
 /** Classifies a rollout head without forcing callers to probe fallback paths when the file exists. */
