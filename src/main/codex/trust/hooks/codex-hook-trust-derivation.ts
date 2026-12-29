@@ -250,13 +250,16 @@ function formatFingerprint(
   return `${realPath}:${info.size}:${info.mtimeMs}:${info.ino}`
 }
 
-export async function probeCodexVersion(codexCommand: string): Promise<string | null> {
+export async function probeCodexVersion(
+  codexCommand: string,
+  prefixArgs: readonly string[] = []
+): Promise<string | null> {
   // Even --version creates tmp/arg0 in CODEX_HOME; isolate it from real homes.
   const scratchHome = await mkdtemp(join(tmpdir(), SCRATCH_PREFIXES[1]))
   try {
     const result = await runProcess({
       program: codexCommand,
-      args: ['--version'],
+      args: [...prefixArgs, '--version'],
       env: await pairProbeRuntime(codexCommand, { ...process.env, CODEX_HOME: scratchHome }),
       timeoutMs: VERSION_TIMEOUT_MS,
       // A hung Windows wrapper's Codex child would survive a root-only kill.

@@ -54,6 +54,8 @@ export type AccountCandidateSettings = Partial<
     | 'pausedAccounts'
     | 'managedAccountDisplayNames'
     | 'accountFallbackCooldowns'
+    | 'agentCmdOverrides'
+    | 'agentDefaultEnv'
   >
 >
 
@@ -135,7 +137,8 @@ export type NextHostAccountResolution =
 function apiAccountLogin(
   provider: OrderedAccountProvider,
   account: ClaudeManagedAccount | CodexManagedAccount,
-  router: ReturnType<typeof getClaudeProfileRouter>
+  router: ReturnType<typeof getClaudeProfileRouter>,
+  settings: AccountCandidateSettings
 ) {
   const home =
     'managedHomePath' in account ? account.managedHomePath : router?.accountHome(account.id)
@@ -143,7 +146,7 @@ function apiAccountLogin(
     home && {
       home,
       covered: false,
-      checkLogin: () => isApiProviderAccountReady(provider, home, account)
+      checkLogin: () => isApiProviderAccountReady(provider, home, account, settings)
     }
   )
 }
@@ -286,7 +289,7 @@ export async function resolveNextHostAccount(input: {
       continue
     }
     const login = account.apiProvider
-      ? apiAccountLogin(provider, account, router)
+      ? apiAccountLogin(provider, account, router, settings)
       : 'managedHomePath' in account
         ? {
             home: account.managedHomePath,

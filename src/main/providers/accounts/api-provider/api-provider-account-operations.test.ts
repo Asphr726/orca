@@ -114,7 +114,7 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
       })
     ).rejects.toThrow('disk full')
     expect([...keys]).toEqual([[keyAccount, 'fake-1']])
-    await assertApiProviderAccountReady(agent, join(root, account.id), account)
+    await assertApiProviderAccountReady(agent, join(root, account.id), account, {})
   })
 
   it('needs the key again for another origin, and a new key item for any new address', async () => {
@@ -128,7 +128,7 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     await expect(
       updateApiProviderAccount(host, { ...edit, baseUrl: 'https://relay.example:8443/v1' })
     ).rejects.toMatchObject({ code: 'key-required' })
-    expect(await apiProviderHomeMatches(agent, join(root, account.id), account)).toBe(true)
+    expect(await apiProviderHomeMatches(agent, join(root, account.id), account, {})).toBe(true)
 
     // Agents reuse a key they already read while the command that reads it is unchanged.
     await updateApiProviderAccount(host, { ...edit, baseUrl: 'https://relay.example/v2/v1' })
@@ -167,7 +167,7 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     const account = await addFirst(hostFor(agent))
     keys.clear()
     await expect(
-      assertApiProviderAccountReady(agent, join(root, account.id), account)
+      assertApiProviderAccountReady(agent, join(root, account.id), account, {})
     ).rejects.toMatchObject({ code: 'account-broken' })
   })
 })
@@ -186,11 +186,23 @@ it.skipIf(process.platform === 'win32')(
     process.env.PATH = `${root}:/usr/bin:/bin`
     try {
       install('0.128.9')
-      await expect(assertApiProviderAccountReady('codex', home, account)).rejects.toMatchObject({
-        code: 'codex-too-old'
-      })
+      await expect(assertApiProviderAccountReady('codex', home, account, {})).rejects.toMatchObject(
+        {
+          code: 'codex-too-old'
+        }
+      )
       install('0.129.0')
-      await assertApiProviderAccountReady('codex', home, account)
+      await assertApiProviderAccountReady('codex', home, account, {})
+      // The configured Command is what runs, not the current Codex on PATH.
+      const old = join(root, 'old-codex')
+      writeFileSync(old, '#!/bin/sh\n[ "$1" = --wrapped ] && echo \'codex-cli 0.128.9\'\n', {
+        mode: 0o755
+      })
+      await expect(
+        assertApiProviderAccountReady('codex', home, account, {
+          agentCmdOverrides: { codex: `${old} --wrapped` }
+        })
+      ).rejects.toMatchObject({ code: 'codex-too-old' })
     } finally {
       process.env.PATH = path
     }

@@ -72,7 +72,7 @@ export function createCodexRuntimeHomeParts(store: Store) {
     selection,
     selectionSync,
     launchHomes,
-    managedHomes: new ManagedHomeLaunch(selection, baseline),
+    managedHomes: new ManagedHomeLaunch(selection, baseline, store),
     mirrorUpkeep,
     history,
     historyPasses,

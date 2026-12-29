@@ -13,7 +13,7 @@ import {
   codexApiProviderHomeMatches,
   restoreCodexApiProviderConfig
 } from './codex-api-provider-home'
-import { assertCodexProtectsApiKey } from './codex-api-provider-version'
+import { assertCodexProtectsApiKey, type CodexCommandSettings } from './codex-api-provider-version'
 
 /** The home's files name exactly this account's address, model and key. Never throws. */
 export const apiProviderHomeMatches = (
@@ -99,7 +99,8 @@ export function isApiProviderAccountBroken(
 export async function assertApiProviderAccountReady(
   agent: ApiProviderAgent,
   home: string,
-  account: ApiProviderAccountRecord | undefined
+  account: ApiProviderAccountRecord | undefined,
+  settings: CodexCommandSettings
 ): Promise<void> {
   if (!account?.apiProvider) {
     return
@@ -108,7 +109,7 @@ export async function assertApiProviderAccountReady(
     throw new ApiProviderAccountError('host-unsupported')
   }
   if (agent === 'codex') {
-    await assertCodexProtectsApiKey()
+    await assertCodexProtectsApiKey(settings)
     // The check below refuses whatever could not be restored.
     await restoreCodexApiProviderConfig(home).catch(() => undefined)
   }

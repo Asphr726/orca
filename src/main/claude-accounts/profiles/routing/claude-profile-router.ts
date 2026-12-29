@@ -241,7 +241,7 @@ export class ClaudeProfileRouter {
     const wait = explicit ? null : this.args.refreshWaitMs
     await profileLifecycle.prepareClaudeProfileForLaunch(profile, setup, check, wait)
     const { accountId, home } = profile
-    await assertApiProviderAccountReady('claude', home, this.savedAccount(accountId))
+    await assertApiProviderAccountReady('claude', home, this.savedAccount(accountId), {})
   }
 
   accountHome(accountId: string): string {

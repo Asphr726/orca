@@ -22,7 +22,7 @@ export function codexApiProviderAccountHost(deps: {
   return {
     agent: 'codex',
     find,
-    assertSupported: assertCodexProtectsApiKey,
+    assertSupported: () => assertCodexProtectsApiKey(deps.store.getSettings()),
     prepareHome: async (id) => {
       const saved = find(id)
       return saved

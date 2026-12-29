@@ -8,6 +8,7 @@ import {
 } from '../../../codex/configuration/homes/codex-home-paths'
 import { syncSystemConfigIntoManagedCodexHome } from '../../../codex/configuration/settings/codex-config-mirror'
 import { assertApiProviderAccountReady } from '../../../providers/accounts/api-provider/api-provider-account-check'
+import type { Store } from '../../../persistence/loading-store/store'
 import { CodexCredentialAbsenceGrace } from '../../credentials/codex-credential-absence-grace'
 import { ManagedCodexHomeTemporarilyUnavailableError } from '../../managed-homes/host-codex-managed-home-ownership'
 import type { SharedMirrorBaseline } from '../credentials/shared-mirror-baseline'
@@ -23,7 +24,8 @@ export class ManagedHomeLaunch {
 
   constructor(
     private readonly selection: Pick<HostAccountSelection, 'resolveHomeAsync' | 'clear'>,
-    private readonly baseline: Pick<SharedMirrorBaseline, 'adoptSelfContainedAccount'>
+    private readonly baseline: Pick<SharedMirrorBaseline, 'adoptSelfContainedAccount'>,
+    private readonly store: Pick<Store, 'getSettings'>
   ) {}
 
   async prepare(
@@ -49,7 +51,7 @@ export class ManagedHomeLaunch {
       this.selection.clear(account)
       return null
     }
-    await assertApiProviderAccountReady('codex', perAccountHome, account)
+    await assertApiProviderAccountReady('codex', perAccountHome, account, this.store.getSettings())
     if (
       !account.apiProvider &&
       unavailableManagedHomePath &&

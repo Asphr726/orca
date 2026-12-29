@@ -191,7 +191,12 @@ export class CodexAccountSelection {
       ) {
         throw new Error('That Codex account belongs to a different runtime.')
       }
-      await assertApiProviderAccountReady('codex', account.managedHomePath, account)
+      await assertApiProviderAccountReady(
+        'codex',
+        account.managedHomePath,
+        account,
+        this.dependencies.store.getSettings()
+      )
       if (beforeCommit && account.apiProvider) {
         if (!switchesToApiAccounts(this.dependencies.store.getSettings())) {
           throw new Error(AUTOMATIC_API_SWITCH_OFF_MESSAGE)

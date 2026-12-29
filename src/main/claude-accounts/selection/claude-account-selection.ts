@@ -269,7 +269,7 @@ export class ClaudeAccountSelection {
           throw new Error(AUTOMATIC_API_SWITCH_OFF_MESSAGE)
         }
         const accountHome = this.runtimeAuth.router.accountHome(accountId)
-        await assertApiProviderAccountReady('claude', accountHome, account)
+        await assertApiProviderAccountReady('claude', accountHome, account, {})
       } else if (
         needsSignIn ||
         (home && !runsOnSystemDefault && (await accountHoldsNoLogin(home)))
