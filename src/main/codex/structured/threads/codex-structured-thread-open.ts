@@ -17,15 +17,13 @@ import {
 import type { CodexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
 import { errorMessage } from '#shared/errors/error-message'
 import { CODEX_API_PROVIDER_ID } from '../../../providers/accounts/api-provider/codex-api-provider-config'
+import { codexRefusedThreadServer } from '../../../bots/tools/bot-tools-codex-conflicts'
 import { readCodexJournalRecord } from '../journal/codex-structured-journal-translation-values'
 import { readCodexThreadId } from '../../app-server/codex-structured-thread-facts'
 import {
   readCodexSandboxPolicy,
   type CodexSandboxPolicy
 } from '../launch/codex-structured-sandbox-policy'
-
-/** Codex's built-in provider, which a ChatGPT login or an OpenAI key in the home pays for. */
-const CODEX_LOGIN_PROVIDER_ID = 'openai'
 
 export type CodexOpenedThread = {
   threadId: string
@@ -60,14 +58,14 @@ function isCodexNoRolloutError(
   )
 }
 
-/** Codex refuses to resume an archived thread until it is unarchived; it is the same conversation. */
+/** Codex refuses to resume or copy an archived thread until it is unarchived. */
 function isCodexArchivedThreadError(
   error: unknown,
   threadId: string
 ): error is CodexAppServerRequestError {
   return (
     isCodexAppServerRequestError(error) &&
-    error.method === 'thread/resume' &&
+    (error.method === 'thread/resume' || error.method === 'thread/fork') &&
     error.code === -32600 &&
     /\b(?:session|thread)\s+(\S+)\s+is archived\b/i.exec(error.message)?.[1] === threadId
   )
@@ -175,13 +173,39 @@ export async function openCodexThread(
   let supersededThreadId: string | undefined
   let forkedFromThreadId: string | undefined
   let opened: unknown
+  // A retry without a refused MCP server must still protect an archived conversation.
+  const evidence = launch.resumeEvidence ?? { archived: false }
+  /** Unarchives the thread that `error` names as archived, then runs `retry`; else throws `error`. */
+  const retryUnarchived = async (
+    error: unknown,
+    threadId: string,
+    retry: () => Promise<unknown>
+  ): Promise<unknown> => {
+    if (!isCodexArchivedThreadError(error, threadId)) {
+      throw error
+    }
+    evidence.archived = true
+    throwIfSignalAborted(signal)
+    await connection
+      .request('thread/unarchive', { threadId }, { timeoutMs })
+      .catch((unarchiveError: unknown) => {
+        // Something else already unarchived it; the retry below reopens it.
+        if (
+          !isCodexAppServerRequestError(unarchiveError) ||
+          !/\bno archived rollout found for thread id\b/i.test(unarchiveError.message)
+        ) {
+          throw Object.assign(error, { cause: unarchiveError })
+        }
+      })
+    return retry()
+  }
   const apiModel = launch.apiModel && (launch.model ?? launch.apiModel)
   const fork = async (threadId: string): Promise<unknown> => {
-    throwIfSignalAborted(signal)
     const model = apiModel ?? launch.model
     forkedFromThreadId = threadId
-    return connection
-      .request(
+    const requestFork = (): Promise<unknown> => {
+      throwIfSignalAborted(signal)
+      return connection.request(
         'thread/fork',
         {
           threadId,
@@ -193,8 +217,15 @@ export async function openCodexThread(
         },
         { timeoutMs }
       )
+    }
+    return requestFork()
+      .catch((error: unknown) => retryUnarchived(error, threadId, requestFork))
       .catch((error: unknown) => {
         throwIfSignalAborted(signal)
+        // The caller opens again without this server, so its error passes as Codex gave it.
+        if (codexRefusedThreadServer(error, config) !== null) {
+          throw error
+        }
         throw accountMoveRefusal(errorMessage(error), error)
       })
   }
@@ -203,19 +234,23 @@ export async function openCodexThread(
     resumeThreadId && apiModel
       ? await connection
           .request('thread/read', { threadId: resumeThreadId, includeTurns: false }, { timeoutMs })
-          .then((read) => readCodexJournalRecord(readCodexJournalRecord(read).thread).modelProvider)
-          .catch(() => undefined)
-      : undefined
+          .then((read) =>
+            nonEmptyString(
+              readCodexJournalRecord(readCodexJournalRecord(read).thread).modelProvider
+            )
+          )
+          .catch(() => null)
+      : null
   if (!resumeThreadId) {
     opened = await startThread()
-  } else if (savedProvider === CODEX_LOGIN_PROVIDER_ID) {
+  } else if (savedProvider && savedProvider !== CODEX_API_PROVIDER_ID) {
     opened = await fork(resumeThreadId)
   } else {
     // Omitting model preserves the resumed thread's model, provider and effort.
     const resumeParams = {
       threadId: resumeThreadId,
       ...threadSettings,
-      ...(savedProvider === CODEX_API_PROVIDER_ID ? { model: apiModel } : {})
+      ...(savedProvider ? { model: apiModel } : {})
     }
     const requestResume = (): Promise<unknown> => {
       throwIfSignalAborted(signal)
@@ -247,28 +282,10 @@ export async function openCodexThread(
         }
         throw error
       })
-    // A retry without a refused MCP server must still protect an archived conversation.
-    const evidence = launch.resumeEvidence ?? { archived: false }
     try {
-      opened = await resume().catch(async (error: unknown) => {
-        if (!isCodexArchivedThreadError(error, resumeThreadId)) {
-          throw error
-        }
-        evidence.archived = true
-        throwIfSignalAborted(signal)
-        await connection
-          .request('thread/unarchive', { threadId: resumeThreadId }, { timeoutMs })
-          .catch((unarchiveError: unknown) => {
-            // Something else already unarchived it; the retry below reopens it.
-            if (
-              !isCodexAppServerRequestError(unarchiveError) ||
-              !/\bno archived rollout found for thread id\b/i.test(unarchiveError.message)
-            ) {
-              throw Object.assign(error, { cause: unarchiveError })
-            }
-          })
-        return resume()
-      })
+      opened = await resume().catch((error: unknown) =>
+        retryUnarchived(error, resumeThreadId, resume)
+      )
     } catch (error) {
       throwIfSignalAborted(signal)
       const stuckWriter = isCodexStuckWriterError(error, resumeThreadId)
@@ -321,8 +338,9 @@ export async function openCodexThread(
     throw accountMoveRefusal('Codex returned the same conversation instead of a copy.')
   }
   const result = opened as Record<string, unknown>
-  if (apiModel && result.modelProvider === CODEX_LOGIN_PROVIDER_ID) {
-    throw accountMoveRefusal('Codex opened it on the ChatGPT provider.')
+  const openedProvider = nonEmptyString(result.modelProvider)
+  if (apiModel && openedProvider && openedProvider !== CODEX_API_PROVIDER_ID) {
+    throw accountMoveRefusal(`Codex opened it on the provider ${openedProvider}.`)
   }
   const thread =
     typeof result.thread === 'object' && result.thread !== null

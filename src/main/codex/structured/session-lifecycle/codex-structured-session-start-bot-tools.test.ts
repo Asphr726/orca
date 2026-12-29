@@ -167,9 +167,15 @@ describe('a native chat Codex start with a bot’s tools', () => {
 
   it('continues a thread of the other provider as a copy, and starts nothing when the copy fails', async () => {
     let copied = true
+    let archived = false
+    let savedWith = 'openai'
     const server = codexAppServer(null, false, (method, params) => {
       if (method === 'thread/read') {
-        return { thread: { id: 'thread-old', modelProvider: 'openai' } }
+        return { thread: { id: 'thread-old', modelProvider: savedWith } }
+      }
+      if (method === 'thread/unarchive') {
+        archived = false
+        return {}
       }
       if (method === 'thread/resume') {
         const text = 'Model provider `orca_api` not found'
@@ -179,6 +185,10 @@ describe('a native chat Codex start with a bot’s tools', () => {
         })
       }
       if (method === 'thread/fork') {
+        if (archived) {
+          const text = 'session thread-old is archived. Run `codex unarchive thread-old` first.'
+          throw new CodexAppServerRequestError(method, -32600, text, text)
+        }
         if (!copied) {
           throw new CodexAppServerRequestError(method, -32603, 'disk full', 'disk full')
         }
@@ -201,6 +211,13 @@ describe('a native chat Codex start with a bot’s tools', () => {
       modelProvider: 'orca_api',
       model: 'relay-model'
     })
+    // A provider of the person's own is no API account's either.
+    savedWith = 'azure'
+    archived = true
+    expect(await openCodexThread(server.connection, toApi, null)).toMatchObject({
+      forkedFromThreadId: 'thread-old'
+    })
+    expect(archived).toBe(false)
     expect(await openCodexThread(server.connection, launch, null)).toMatchObject({
       forkedFromThreadId: 'thread-old'
     })
