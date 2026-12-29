@@ -38,6 +38,8 @@ export type AutomaticAccountSwitchHandledCuts = Partial<
 export type AutomaticAccountSwitchFloors = Partial<Record<AutomaticAccountSwitchProvider, number>>
 export type AutomaticAccountSwitchSettings = {
   automaticAccountSwitching?: AutomaticAccountSwitching
+  /** Lets automatic switching move work onto an account billed per use. */
+  automaticSwitchingToApiAccounts?: boolean
   accountCooldowns?: AccountCooldowns
   // Refusal time + 5h. Older versions treat equality with the end as a guess, so offset exact provider matches by 1ms.
   accountFallbackCooldowns?: AccountCooldowns
@@ -161,6 +163,7 @@ const HOST_OWNED_SETTINGS = {
   codexTerminalServerIsolation: hostSwitch(true),
   providerAccountOrder: hostSetting(() => ProviderAccountOrderSchema, {}),
   automaticAccountSwitching: hostSwitch(false),
+  automaticSwitchingToApiAccounts: hostSwitch(false),
   pausedAccounts: hostSetting(() => PausedAccountsSchema, {}),
   deleteChatHistoryWithWorkspace: hostSwitch(false),
   deleteOrcaChatsWithWorkspace: hostSwitch(false),
@@ -255,6 +258,8 @@ export const PAIRED_DESKTOP_ONLY_HOST_SETTING_KEYS: readonly HostOwnedSettingKey
   'artifactSharingEnabled',
   'agentSkillSharingEnabled',
   'nestedWorkerMaxDepth',
+  // Allows paid use.
+  'automaticSwitchingToApiAccounts',
   'orchestrationWorkerAutoReleaseEnabled',
   // Lets an agent allow a worker's permission prompt, so no agent, CLI, phone or browser may turn it on.
   'orchestrationCoordinatorApprovalsEnabled'

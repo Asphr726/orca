@@ -44,6 +44,7 @@ const before = {
   artifactSharingEnabled: false,
   agentSkillSharingEnabled: false,
   nestedWorkerMaxDepth: 4,
+  automaticSwitchingToApiAccounts: false,
   orchestrationWorkerAutoReleaseEnabled: true,
   orchestrationCoordinatorApprovalsEnabled: false
 }
@@ -53,6 +54,7 @@ const after = {
   artifactSharingEnabled: true,
   agentSkillSharingEnabled: true,
   nestedWorkerMaxDepth: 9,
+  automaticSwitchingToApiAccounts: true,
   orchestrationWorkerAutoReleaseEnabled: false,
   orchestrationCoordinatorApprovalsEnabled: true
 }

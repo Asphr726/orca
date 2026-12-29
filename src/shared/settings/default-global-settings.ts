@@ -207,6 +207,7 @@ export function buildDefaultSettings(args: {
     codexManagedAccounts: [],
     activeCodexManagedAccountId: null,
     activeCodexManagedAccountIdsByRuntime: { host: null, wsl: {} },
+    automaticSwitchingToApiAccounts: false,
     claudeManagedAccounts: [],
     providerAccountOrder: {},
     activeClaudeManagedAccountId: null,
