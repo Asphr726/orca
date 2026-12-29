@@ -1,3 +1,4 @@
+import { withClaudeApiProviderSettings } from '../../../shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import type { GenerationArgument } from '../../../shared/source-control/ai/generation/generation-argument'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'
@@ -51,7 +52,17 @@ export function runLocalPlanForAgent(input: {
   const totalTimeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
   const launch = (plan: CommitMessagePlan<GenerationArgument>, timeoutMs?: number) =>
     runLocalSourceControlPlan({
-      plan,
+      plan:
+        input.agentId === 'claude' && !wslDistro
+          ? {
+              ...plan,
+              args: withClaudeApiProviderSettings(
+                plan.args,
+                target.env?.CLAUDE_CONFIG_DIR,
+                input.target.cwd
+              )
+            }
+          : plan,
       cwd: input.target.cwd,
       env: wslDistro ? input.target.env : target.env,
       operation: input.operation,

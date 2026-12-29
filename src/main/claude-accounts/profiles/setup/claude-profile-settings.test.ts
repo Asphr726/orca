@@ -32,6 +32,7 @@ vi.mock('../claude-profile-paths', async (original) => {
   }
 })
 import { syncClaudeProfileSettings } from './claude-profile-settings'
+import { writeClaudeApiProviderHome } from '../../../providers/accounts/api-provider/claude-api-provider-home'
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
@@ -220,4 +221,58 @@ it('syncs preferences while preserving malformed profile servers', async () => {
     ...preferences,
     mcpServers: { tool, broken: null }
   })
+})
+
+it('keeps an API account’s routing through every sync, and out of the personal settings', async () => {
+  const personal = join(dir, 'personal')
+  const home = join(dir, 'account', 'home')
+  mkdirSync(personal)
+  mkdirSync(home, { recursive: true })
+  const source = join(personal, 'settings.json')
+  const target = join(home, 'settings.json')
+  const record = join(dir, 'account', 'settings-sync.json')
+  const own = {
+    model: 'opus',
+    env: {
+      ANTHROPIC_MODEL: 'personal-model',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'personal-opus',
+      KEPT: '1'
+    }
+  }
+  writeFileSync(source, JSON.stringify(own))
+  writeClaudeApiProviderHome(home, {
+    id: 'account-1',
+    email: 'Relay',
+    apiProvider: { baseUrl: 'https://relay.example', model: 'relay-model', keyRevision: 'r1' }
+  })
+  const settings = (): Record<string, unknown> => JSON.parse(readFileSync(target, 'utf8'))
+  const expectRouting = (): void => {
+    expect(settings().model).toBe('relay-model')
+    expect(String(settings().apiKeyHelper)).toContain(`= 'https://relay.example' ]`)
+    expect(settings().env).toMatchObject({
+      ANTHROPIC_BASE_URL: 'https://relay.example',
+      ANTHROPIC_MODEL: 'relay-model',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'relay-model',
+      ANTHROPIC_API_KEY: '',
+      CLAUDE_CODE_USE_BEDROCK: ''
+    })
+  }
+
+  await syncClaudeProfileSettings(source, target, record)
+  expectRouting()
+  expect(settings().env).toMatchObject({ KEPT: '1' })
+  for (const mode of ['normal', 'defer', 'resume'] as const) {
+    // What `/model` or another tool may have saved in the account's folder meanwhile.
+    writeFileSync(
+      target,
+      JSON.stringify({ ...settings(), model: 'other', apiKeyHelper: 'other', env: { KEPT: '1' } })
+    )
+    writeFileSync(source, JSON.stringify({ ...own, env: { ...own.env, MODE: mode } }))
+    await syncClaudeProfileSettings(source, target, record, mode)
+    expectRouting()
+    expect(JSON.parse(readFileSync(source, 'utf8'))).toEqual({
+      ...own,
+      env: { ...own.env, MODE: mode }
+    })
+  }
 })

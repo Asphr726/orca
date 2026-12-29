@@ -97,7 +97,9 @@ function wslConfigDir(guestPath: string, home: string | undefined, distro: strin
 
 /** The config dir this launch's Claude runs with, matching its pane's `claude` shell function;
  *  in WSL, using only an already-cached guest home so launches never spawn a cold `wsl.exe` probe. */
-async function launchConfigDir(launch: TerminalMcpLaunch): Promise<string | null> {
+export async function claudeTerminalConfigDir(
+  launch: Pick<TerminalMcpLaunch, 'command' | 'shell' | 'env' | 'envToDelete' | 'wsl'>
+): Promise<string | null> {
   if (!launch.wsl) {
     const win = process.platform === 'win32'
     const env = effectiveLaunchEnv(launch)
@@ -180,7 +182,7 @@ async function deliverToClaude(
     return skip(NOT_PLAIN)
   }
   const names = Object.keys(mcpServers)
-  void launchConfigDir(launch)
+  void claudeTerminalConfigDir(launch)
     .then((configDir) => (configDir ? forgetClaudeNeedsAuth(configDir, names) : undefined))
     .catch(() => {})
   const launchFile = launchFileBasename(path)

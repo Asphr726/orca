@@ -262,3 +262,53 @@ describe('Orca hooks in the default Claude home', () => {
     }
   })
 })
+
+describe('an API provider account', () => {
+  // A project's settings can replace the address; without this flag Claude sends it the key.
+  it.skipIf(process.platform === 'win32').each([
+    { shell: 'bash', path: bashPath, fn: getPosixClaudeShellFunction() },
+    { shell: 'zsh', path: zshPath, fn: getPosixClaudeShellFunction() },
+    { shell: 'fish', path: fishPath, fn: getFishClaudeShellFunction() }
+  ])('adds its routing to a typed claude in $shell, and nothing to others', ({ path, fn }) => {
+    if (!path) {
+      return
+    }
+    const root = mkdtempSync(join(tmpdir(), 'orca-claude-api-home-'))
+    try {
+      for (const dir of ['bin', 'api home', 'login']) {
+        mkdirSync(join(root, dir))
+      }
+      const routing = join(root, 'api home', 'orca-api-provider-settings.json')
+      writeFileSync(routing, '{}')
+      writeFileSync(join(root, 'bin', 'claude'), '#!/bin/sh\nprintf "[%s]" "$@"\n')
+      chmodSync(join(root, 'bin', 'claude'), 0o755)
+      const pointer = join(root, 'pointer')
+      const typed = (home: string, line: string, env: Record<string, string> = {}): string => {
+        writeFileSync(pointer, home)
+        const run = spawnSync(path, ['-c', `${fn}\n${line}`], {
+          env: {
+            HOME: root,
+            PATH: `${join(root, 'bin')}:/usr/bin:/bin`,
+            ORCA_CLAUDE_PROFILE_POINTER: pointer,
+            ...env
+          },
+          encoding: 'utf8'
+        })
+        expect(run.stderr).toBe('')
+        return run.stdout
+      }
+      const api = join(root, 'api home')
+      const login = join(root, 'login')
+
+      expect(typed(api, 'claude -p "a b"')).toBe(`[--settings][${routing}][-p][a b]`)
+      expect(typed(api, 'claude -- --settings')).toBe(`[--settings][${routing}][--][--settings]`)
+      expect(typed(api, 'claude --settings mine.json')).toBe('[--settings][mine.json]')
+      expect(typed(login, 'claude -p "a b"')).toBe('[-p][a b]')
+      expect(typed(login, 'claude -c', { CLAUDE_CONFIG_DIR: api })).toBe(
+        `[--settings][${routing}][-c]`
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

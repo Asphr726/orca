@@ -1,3 +1,4 @@
+import { withClaudeApiProviderSettings } from '../../../shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { claudeModelCatalogInputStamp } from './claude-model-catalog-inputs'
 import { withOrcaClaudeChatEntrypoint } from '../../../shared/agent-launch/startup/claude-chat-entrypoint'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
@@ -130,7 +131,14 @@ export async function runClaudeListing(
     return (deps.runListing ?? runAgentModelCatalogListing)(
       {
         command,
-        args: [...prefixArgs, ...args, ...discoveryArgs],
+        args: [
+          ...prefixArgs,
+          ...withClaudeApiProviderSettings(
+            [...args, ...discoveryArgs],
+            env.CLAUDE_CONFIG_DIR,
+            request.cwd
+          )
+        ],
         stdin: request.stdin + extra,
         ...(request.cwd ? { cwd: request.cwd } : {})
       },
@@ -275,7 +283,14 @@ export function createClaudeModelCatalogProbe(
             return (deps.runListing ?? runAgentModelCatalogListing)(
               {
                 command,
-                args: [...prefixArgs, ...argsFor(strictMcp, settingSources)],
+                args: [
+                  ...prefixArgs,
+                  ...withClaudeApiProviderSettings(
+                    argsFor(strictMcp, settingSources),
+                    configDir,
+                    listIn
+                  )
+                ],
                 ...(listIn ? { cwd: listIn } : {}),
                 stdin: `${CLAUDE_MODEL_LIST_STDIN}${JSON.stringify({ type: 'control_request', request_id: 'orca-model-settings', request: { subtype: 'get_settings' } })}\n${JSON.stringify({ type: 'control_request', request_id: 'orca-signin-discovery', request: { subtype: 'initialize' } })}\n`
               },

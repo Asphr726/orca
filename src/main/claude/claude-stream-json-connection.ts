@@ -27,6 +27,7 @@ import { withObservedProviderExit } from '../native-chat/agent-session-wire/star
 import type { ProviderProcessCloseOptions } from '../provider-process/provider-process-close'
 import { withLostProviderOutcome } from '../provider-process/provider-process-exit-status'
 import { isRecord } from '#shared/validation/record'
+import { withClaudeApiProviderSdkSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 
 /** Bound output draining after proven exit so inherited pipes cannot hold close open. */
 export const CLAUDE_READER_DRAIN_AFTER_EXIT_MS = 2_000
@@ -114,7 +115,7 @@ export async function openClaudeStreamJsonConnection(
   const session = (queryImpl ?? query)({
     prompt: inbox.messages,
     options: {
-      ...launch.options,
+      ...withClaudeApiProviderSdkSettings(launch.options, env.CLAUDE_CONFIG_DIR, launch.cwd),
       cwd: launch.cwd,
       env: withOrcaClaudeChatEntrypoint(env, process.platform),
       pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,

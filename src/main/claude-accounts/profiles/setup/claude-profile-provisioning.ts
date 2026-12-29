@@ -2,6 +2,11 @@ import { markerName } from '../../../claude/agent-view/agent-view-binding-plan'
 import { randomUUID } from 'node:crypto'
 import { readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import {
+  API_PROVIDER_ACCOUNT_FILE,
+  CLAUDE_API_PROVIDER_MERGED_DIR,
+  CLAUDE_API_PROVIDER_SETTINGS_FILE
+} from '../../../../shared/agent-accounts/claude/claude-api-provider-files'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { updateClaudeGlobalConfig } from '../../../claude/configuration/claude-folder-trust-file'
 import { resolveClaudeGlobalConfigFileAsync } from '../../../claude/configuration/claude-folder-trust-file-async'
@@ -106,7 +111,10 @@ const CLAUDE_RUNTIME_STATE_ENTRIES = [
 const UNSHARED_ENTRIES: ReadonlySet<string> = new Set<string>([
   ...CLAUDE_RUNTIME_STATE_ENTRIES,
   ...SETTINGS_FILES,
-  ...CLAUDE_PROFILE_HISTORY_DIRS
+  ...CLAUDE_PROFILE_HISTORY_DIRS,
+  API_PROVIDER_ACCOUNT_FILE,
+  CLAUDE_API_PROVIDER_SETTINGS_FILE,
+  CLAUDE_API_PROVIDER_MERGED_DIR
 ])
 
 // Saved copies (`settings.json.bak.1`, `x.old`, `x.tmp`, `x~`, `settings copy.json`) can hold old

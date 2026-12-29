@@ -15,6 +15,7 @@ import { resolveLaunchUserDataPath } from '../profile/launch-user-data-path'
 import { getServeOptionValidationError } from '../../../shared/remote-runtime/serve-supervisor/serve-option-validation'
 import type { ClaimResult } from '../../../shared/window-ownership/window-ownership-contracts'
 import { resolveOpenNewWindowClaim } from '../../windows/open-new-window-target'
+import { withClaudeApiProviderSettings } from '../../../shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { resolveInvokedCliCommand } from '../../orchestration/recovery/runtime-compatibility'
 
 function envRecord(): Record<string, string> {
@@ -37,10 +38,14 @@ function withTeammateModeAuto(args: string[]): string[] {
 
 async function runClaudeAgentTeams(env: Record<string, string>, args: string[]): Promise<number> {
   return await new Promise((resolve, reject) => {
-    const child = spawn('claude', withTeammateModeAuto(args), {
-      stdio: 'inherit',
-      env
-    })
+    const child = spawn(
+      'claude',
+      withClaudeApiProviderSettings(withTeammateModeAuto(args), env.CLAUDE_CONFIG_DIR),
+      {
+        stdio: 'inherit',
+        env
+      }
+    )
     child.once('error', reject)
     child.once('exit', (code, signal) => {
       if (typeof code === 'number') {

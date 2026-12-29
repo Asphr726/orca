@@ -28,6 +28,7 @@ import {
   selectSharedSettings
 } from './claude-profile-private-settings'
 import { isPlainRecord } from '../../../../shared/validation/plain-record'
+import { withClaudeApiProviderHomeSettings } from '../../../providers/accounts/api-provider/claude-api-provider-home'
 
 export function digestValue(entry: unknown): string {
   return createHash('sha256').update(JSON.stringify(entry)).digest('hex')
@@ -264,10 +265,14 @@ export async function syncClaudeProfileSettings(
       continue
     }
     const account = current.kind === 'present' ? current.value : {}
-    const settings =
+    const merged =
       mode === 'resume'
         ? { ...account }
         : mergeSettings(defaults, digests, current, lastSync, legacy)
+    const settings =
+      basename(source) === 'settings.json'
+        ? withClaudeApiProviderHomeSettings(dirname(target), merged)
+        : merged
     if (skipManagedHooks && settings.hooks !== account.hooks) {
       syncUserHooks(settings, account)
     }

@@ -1,3 +1,4 @@
+import { withClaudeApiProviderSettings } from '../../../shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { StringDecoder } from 'node:string_decoder'
 import { isMissingProviderExecutable } from '../../provider-process/provider-executable-missing'
 import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'
@@ -152,7 +153,10 @@ async function discoverModelsOnce(
       try {
         child = input.spawnAgent({
           binary,
-          args: plan.args,
+          args:
+            input.agentId === 'claude' && !input.options.wslDistro
+              ? withClaudeApiProviderSettings(plan.args, env?.CLAUDE_CONFIG_DIR, input.options.cwd)
+              : plan.args,
           cwd: input.options.cwd,
           env: input.options.wslDistro ? input.env : env,
           commandEnv: plan.env,
