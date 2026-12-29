@@ -1,5 +1,9 @@
 import type { CodexAccountSelectionTarget } from './codex/codex-selection-lane'
 import type { ClaudeAccountSwitchRunningSessions } from './claude/claude-account-switch-settings'
+import type {
+  ManagedAccountApiProvider,
+  ManagedAccountApiProviderSummary
+} from './api-provider-account'
 import { isPlainRecord } from '../validation/plain-record'
 
 export type HostAccountPickCause = 'person' | 'automatic'
@@ -61,7 +65,10 @@ export type ManagedDataAccountsState = {
 
 export type CodexManagedAccount = {
   id: string
+  /** The account's name, not an identity, when `apiProvider` is set. */
   email: string
+  /** Set on an account that signs in with an API key instead of a login. */
+  apiProvider?: ManagedAccountApiProvider
   managedHomePath: string
   managedHomeRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -85,6 +92,7 @@ export type CodexManagedAccount = {
 export type CodexManagedAccountSummary = {
   id: string
   email: string
+  apiProvider?: ManagedAccountApiProviderSummary
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedHomeRuntime?: 'host' | 'wsl'
@@ -126,7 +134,10 @@ export type CodexManagedAccountRuntimeSelection = {
 
 export type ClaudeManagedAccount = {
   id: string
+  /** The account's name, not an identity, when `apiProvider` is set. */
   email: string
+  /** Set on an account that signs in with an API key instead of a login. */
+  apiProvider?: ManagedAccountApiProvider
   managedAuthPath: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -151,6 +162,7 @@ export type ClaudeMismatchedFolderLogin = {
 export type ClaudeManagedAccountSummary = {
   id: string
   email: string
+  apiProvider?: ManagedAccountApiProviderSummary
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedAuthRuntime?: 'host' | 'wsl'

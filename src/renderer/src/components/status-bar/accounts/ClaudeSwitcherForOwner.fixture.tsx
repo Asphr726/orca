@@ -83,7 +83,7 @@ function fixture(
     store: {
       settings: {
         ...getDefaultSettings('/home/fixture'),
-        claudeManagedAccounts: accounts.map((a) => ({
+        claudeManagedAccounts: accounts.map(({ apiProvider: _apiProvider, ...a }) => ({
           ...a,
           managedAuthPath: `/home/fixture/${a.id}`
         })),
