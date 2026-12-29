@@ -13,7 +13,7 @@ import {
   type NativeChatSignIn
 } from './native-chat-host-setup'
 
-function openApiAccountSettings(agent: string | undefined): void {
+export function openApiAccountSettings(agent: string | undefined): void {
   const { openSettingsTarget, openSettingsPage } = useAppStore.getState()
   openSettingsTarget({
     pane: 'accounts',

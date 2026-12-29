@@ -56,6 +56,7 @@ import { readWholeAgentSessionFailureFact } from '../../../../../../shared/agent
 import { nativeChatFailureNoticeText } from './native-chat-failure-notice-text'
 import { nativeChatHostDetailText } from './native-chat-host-detail-text'
 import { NativeChatTranscriptSignInNotice } from '../../host-access/NativeChatSignInRow'
+import { NativeChatApiAccountEditButton } from '../../host-access/NativeChatApiAccountEditButton'
 import { nativeChatSignInHostWords } from '../../host-access/native-chat-sign-in-notice'
 import { NativeChatNoticeAuthRecovery } from '../../antigravity-auth/NativeChatAntigravityAuthRecovery'
 import { NATIVE_CHAT_GOAL_CHECK_SUMMARY } from '../../../../../../shared/native-chat/transcript/turns/native-chat-thread-goal-rows'
@@ -371,6 +372,7 @@ export function NativeChatNoticeRow({
         ) : null}
       </div>
       <NativeChatSetupButton failureKind={block.failure?.kind} rowId={messageId} />
+      <NativeChatApiAccountEditButton failure={failure} agentName={agentName} />
       {resolved ? null : <NativeChatNoticeAuthRecovery block={block} agentName={agentName} />}
       {details}
     </div>
