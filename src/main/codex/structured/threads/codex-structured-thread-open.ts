@@ -1,3 +1,4 @@
+import { ApiProviderRefusalError } from '#shared/agent-accounts/api-provider-account'
 import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import {
   providerDiagnostic,
@@ -107,10 +108,12 @@ function isCodexApiThreadError(error: unknown): error is CodexAppServerRequestEr
 }
 
 function accountMoveRefusal(detail: string, cause?: unknown): Error {
-  const words = `Codex could not continue this chat on the selected account, so nothing was sent. Select the account it ran on before to continue it. ${detail}`
+  const refusal = Object.assign(new ApiProviderRefusalError('account-move-refused'), { cause })
   return withProviderDiagnostic(
-    Object.assign(new AgentSessionAcquisitionRefusal(words), { cause }),
-    providerDiagnostic(words, 'log')
+    Object.assign(new AgentSessionAcquisitionRefusal(`${refusal.message} ${detail}`), {
+      cause: refusal
+    }),
+    providerDiagnostic(detail, 'log')
   )
 }
 

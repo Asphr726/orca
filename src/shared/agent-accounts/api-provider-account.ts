@@ -102,6 +102,7 @@ export type ApiProviderRefusalCode =
   | 'no-sign-in'
   | 'paid-account-remote'
   | 'thread-account-gone'
+  | 'account-move-refused'
 
 export const API_PROVIDER_REFUSAL_MESSAGES: Record<ApiProviderRefusalCode, string> = {
   ...API_PROVIDER_ACCOUNT_ERROR_MESSAGES,
@@ -109,10 +110,23 @@ export const API_PROVIDER_REFUSAL_MESSAGES: Record<ApiProviderRefusalCode, strin
   'paid-account-remote':
     'This account is billed by its API provider. Select it on the computer that runs Orca.',
   'thread-account-gone':
-    'This Codex session ran on an API provider account that is no longer in Orca, so it was not resumed on another account.'
+    'This Codex session ran on an API provider account that is no longer in Orca, so it was not resumed on another account.',
+  'account-move-refused':
+    "Codex couldn't continue this chat on the selected account, so nothing was sent. Select the account it ran on before to continue it."
 }
 
 export type ApiProviderRefusalData = { apiProviderRefusal: ApiProviderRefusalCode }
+
+/** A chat failure's refusal code; a reader that does not know it keeps the host's sentence. */
+export type ApiProviderRefusalField = Partial<ApiProviderRefusalData>
+
+export function apiProviderRefusalField(from: object = {}): ApiProviderRefusalField {
+  const code = 'apiProviderRefusal' in from ? from.apiProviderRefusal : undefined
+  return typeof code === 'string' && Object.hasOwn(API_PROVIDER_REFUSAL_MESSAGES, code)
+    ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the table's own keys are the codes.
+      { apiProviderRefusal: code as ApiProviderRefusalCode }
+    : {}
+}
 
 export class ApiProviderRefusalError extends Error {
   readonly data: ApiProviderRefusalData

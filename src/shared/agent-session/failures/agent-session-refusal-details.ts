@@ -1,5 +1,9 @@
 // Codes span situations with different next steps (cleared chat versus busy command). Name only a listed reason; otherwise omit it for the code fallback, as older hosts do.
 
+import {
+  apiProviderRefusalField,
+  type ApiProviderRefusalCode
+} from '#shared/agent-accounts/api-provider-account'
 import type { AgentSessionAccountKind } from './agent-session-availability'
 import type { AgentJournalResolution } from '../journal/agent-session-journal-types'
 import {
@@ -230,6 +234,7 @@ type AgentSessionRefusalFactsByCode = {
     codexInstallation?: CodexInstallationProblem
     /** On `attachmentExpired`: which uploads, so a client can name them and mark their chips. */
     expiredAttachments?: readonly AgentSessionExpiredAttachment[]
+    apiProviderRefusal?: ApiProviderRefusalCode
   }
   agent_session_operation_unknown: RewindFacts
   agent_session_checkpoint_stale: {
@@ -253,6 +258,7 @@ type AgentSessionRefusalFactsByCode = {
   structured_agent_session_unsupported: {
     /** On `hostUnsupported`: the installed release is older than chats need. Older clients drop it. */
     agentInstallation?: AgentCliInstallationProblem
+    apiProviderRefusal?: ApiProviderRefusalCode
   }
   agent_session_owner_restart_failed: NoFacts
 }
@@ -341,6 +347,10 @@ export function readAgentSessionRefusalDetails<C extends AgentSessionWireRefusal
       : {}),
     ...(argumentProblem ? { argumentProblem } : {}),
     ...(wslOffline ? { wslOffline } : {}),
+    ...(code === 'agent_session_operation_invalid' ||
+    code === 'structured_agent_session_unsupported'
+      ? apiProviderRefusalField(value)
+      : {}),
     ...(code === 'agent_session_operation_invalid' &&
     (value.reason === 'stopFailed' ||
       value.reason === 'pickUnavailable' ||

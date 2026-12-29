@@ -14,7 +14,7 @@ import type { AgentType } from '../../../../../../../shared/agent-status/contrac
 import { translate } from '@/i18n/i18n'
 import { agentSessionWriteNoticeText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import type { NativeChatDeliveryNotice } from '../../../messages/rows/NativeChatMessageRow'
-import { nativeChatCodexAccountMoveText } from '../../../messages/notices/native-chat-codex-account-move-text'
+import { getApiProviderError } from '@/lib/provider-accounts/api-provider-account-copy'
 import { nativeChatUploadDeliveryNoticeView } from '../../../attachments/uploads/native-chat-upload-refusal-copy'
 import {
   dismissStructuredAgentSessionPendingSend,
@@ -130,10 +130,11 @@ export function structuredAgentSessionDeliveryNotices(args: {
           : {}),
         text: statedByRow
           ? agentSessionWriteNoticeText(agentSessionWriteNotDoneParts('send'))
-          : (nativeChatCodexAccountMoveText(fact, translate) ??
-            agentSessionWriteNoticeText(
-              structuredAgentSessionRejectionParts(submission.reason, 'send', fact, { agentName })
-            )),
+          : fact?.apiProviderRefusal
+            ? getApiProviderError(fact.apiProviderRefusal, translate).message
+            : agentSessionWriteNoticeText(
+                structuredAgentSessionRejectionParts(submission.reason, 'send', fact, { agentName })
+              ),
         ...(detail ? { detail } : {})
       })
     }

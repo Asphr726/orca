@@ -28,6 +28,7 @@ import { quotingPersonDetail } from './agent-session-failure-quoted-detail'
 import { requestTimeoutSeconds } from './agent-session-request-timeout'
 import { namingAgent, SETUP_REFUSAL_SENTENCES } from './agent-session-setup-refusal-words'
 import { HOST_STOP_SENTENCES } from './agent-session-host-stop-words'
+import { API_PROVIDER_REFUSAL_MESSAGES } from '#shared/agent-accounts/api-provider-account'
 import { wslOfflineSentence } from './agent-session-wsl-offline'
 import { mcpServerFailureLead } from './agent-session-mcp-server-failure'
 import {
@@ -309,6 +310,10 @@ export function agentSessionFailureSentence(
   /** Desktop and phone pass their translations; the host keeps English. */
   say: AgentSessionFailureSay = sayAgentSessionFailureEnglish
 ): string {
+  // Readers with a translation word the code themselves.
+  if (fact.apiProviderRefusal) {
+    return API_PROVIDER_REFUSAL_MESSAGES[fact.apiProviderRefusal]
+  }
   const sentence: Sentence = FAILURE_SENTENCES[fact.kind]
   return sentence(context, fact, surface, say)
 }

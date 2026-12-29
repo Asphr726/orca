@@ -18,6 +18,10 @@ import {
   readAgentSessionRequestTimeout,
   type AgentSessionRequestTimeout
 } from './agent-session-request-timeout'
+import {
+  apiProviderRefusalField,
+  type ApiProviderRefusalCode
+} from '#shared/agent-accounts/api-provider-account'
 import { wslOfflineField, type AgentSessionWslOfflineField } from './agent-session-wsl-offline'
 import { readFailedMcpServer } from './agent-session-mcp-server-failure'
 import { STATUS_ROW_ONLY_FAILURE_KINDS } from './agent-session-status-row-failure-kinds'
@@ -215,6 +219,7 @@ export type AgentSessionFailureFact = AgentSessionWslOfflineField & {
   agentSwitch?: AgentSessionAgentSwitchFailure
   /** On `providerRejected`: classified before truncation as Google's exact 403 prediction denial. */
   predictionPermissionDenied?: true
+  apiProviderRefusal?: ApiProviderRefusalCode
 }
 
 type AgentSessionBackgroundStop = 'task' | 'all'
@@ -258,6 +263,7 @@ export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
     ...(usageLimit ? { usageLimit } : {}),
     ...(extra.argumentProblem ? { argumentProblem: extra.argumentProblem } : {}),
     ...wslOfflineField(extra),
+    ...apiProviderRefusalField(extra),
     ...(extra.neverReachedAgent ? { neverReachedAgent: true as const } : {}),
     ...(extra.startFinal ? { startFinal: true as const } : {}),
     ...(extra.backgroundStop ? { backgroundStop: extra.backgroundStop } : {}),
@@ -332,6 +338,7 @@ export function readAgentSessionFailureFact(value: unknown): AgentSessionFailure
     usageLimit: value.usageLimit,
     ...(argumentProblem ? { argumentProblem } : {}),
     ...wslOfflineField(value),
+    ...apiProviderRefusalField(value),
     ...(value.neverReachedAgent === true ? { neverReachedAgent: true as const } : {}),
     ...(value.startFinal === true ? { startFinal: true as const } : {}),
     ...(value.backgroundStop === 'task' || value.backgroundStop === 'all'

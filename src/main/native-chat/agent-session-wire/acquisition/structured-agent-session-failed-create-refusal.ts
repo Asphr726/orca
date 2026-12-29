@@ -32,6 +32,7 @@ import {
   startupAcquisitionRefusal,
   providerExitObserved,
   startFailureDiagnosticOf,
+  apiProviderRefusalOf,
   wslOfflineOf,
   structuredAgentSessionStartFailure
 } from '../startup/structured-agent-session-failure-text'
@@ -141,11 +142,19 @@ function failedAcquisitionDetails(
   }
   const typed = startupAcquisitionRefusal(error)
   if (typed) {
-    return { reason: typed.reason, ...(typed.account ? { account: typed.account } : {}) }
+    return {
+      reason: typed.reason,
+      ...(typed.account ? { account: typed.account } : {}),
+      ...apiProviderRefusalOf(error)
+    }
   }
   if (isAgentSessionPreSpawnError(error) && error.reason) {
     const wslOffline = wslOfflineOf(error)
-    return { reason: error.reason, ...(wslOffline ? { wslOffline } : {}) }
+    return {
+      reason: error.reason,
+      ...(wslOffline ? { wslOffline } : {}),
+      ...apiProviderRefusalOf(error)
+    }
   }
   if (isSpawnSettledAcquisitionFailure(error) && providerExecutableMissing(error)) {
     return { reason: 'cliMissing' }

@@ -1,3 +1,4 @@
+import { apiProviderRefusalField } from '#shared/agent-accounts/api-provider-account'
 import { structuredAgentLabel } from './structured-agent-session-launch-label'
 import { translate } from '@/i18n/i18n'
 import { joinSentences } from '../../../../../shared/text/sentence-joining'
@@ -75,7 +76,9 @@ export async function openTerminalForDeclinedChat(
     ) ||
     settlement.kind !== 'failed' ||
     !(settlement.error instanceof StructuredAgentSessionCreateRefusalError) ||
-    settlement.error.code !== 'structured_agent_session_unsupported'
+    settlement.error.code !== 'structured_agent_session_unsupported' ||
+    // A terminal would be refused for the same account.
+    apiProviderRefusalField(settlement.error.refusal?.details).apiProviderRefusal
   ) {
     return settlement
   }

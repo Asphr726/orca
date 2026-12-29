@@ -2650,6 +2650,9 @@
         "notSentTo": "Not sent to",
         "paused": "{{bot}} is paused."
       },
+      "codexAccountMove": {
+        "refused": "Codex couldn't continue this chat on the selected account, so nothing was sent. Select the account it ran on before to continue it."
+      },
       "composer": {
         "botCount_one": "{{count}} bot",
         "botCount_other": "{{count}} bots",

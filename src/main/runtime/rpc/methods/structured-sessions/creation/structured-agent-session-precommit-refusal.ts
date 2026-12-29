@@ -13,9 +13,13 @@ import {
 } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { isAgentSessionCreateAdmissionRefusal } from '../../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
 import { AgentConversationCopyError } from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
-import { wslOfflineOf } from '../../../../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
+import {
+  apiProviderRefusalOf,
+  wslOfflineOf
+} from '../../../../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { wslBridgeOfflineSentence } from '#shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
+import { API_PROVIDER_REFUSAL_MESSAGES } from '#shared/agent-accounts/api-provider-account'
 import { errorMessage } from '../../../../../../shared/errors/error-message'
 
 export type StructuredCreateRefused = { refusal: AgentSessionWireRefusal }
@@ -75,6 +79,15 @@ function precommitRefusal(error: unknown, agent?: string): AgentSessionWireRefus
   const offline = wslOfflineDetails(error)
   if (offline) {
     return refuse('agent_session_operation_invalid', offline, offlineSentence(error))
+  }
+  const { apiProviderRefusal } = apiProviderRefusalOf(error)
+  if (apiProviderRefusal) {
+    // Released phones take only this code as proof that no chat was created.
+    return refuseUnclassified(
+      UNCODED_PRECOMMIT_REFUSAL_CODE,
+      API_PROVIDER_REFUSAL_MESSAGES[apiProviderRefusal],
+      { apiProviderRefusal }
+    )
   }
   const code = wireRefusalCode(error)
   if (code) {

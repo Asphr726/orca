@@ -33,6 +33,11 @@ import {
   readAgentSessionWslOffline,
   type AgentSessionWslOffline
 } from '../../../../shared/agent-session/failures/agent-session-wsl-offline'
+import {
+  ApiProviderRefusalError,
+  apiProviderRefusalField,
+  type ApiProviderRefusalField
+} from '#shared/agent-accounts/api-provider-account'
 import { WslBridgeOfflineError } from '../../../wsl/host-lifecycle/wsl-bridge-offline'
 import { argumentProblemOf } from '../../agent-launch/structured-agent-arguments-error'
 import { agentCliInstallationProblemOf } from '../../agent-launch/agent-cli-installation-error'
@@ -88,6 +93,15 @@ export function wslOfflineOf(error: unknown): AgentSessionWslOffline | undefined
           place: inner.drive ? 'drive' : inner.driveProject ? 'driveProject' : undefined
         })
       : undefined
+  )
+}
+
+/** The API account refusal behind a failed start, whatever wrapped it. */
+export function apiProviderRefusalOf(error: unknown): ApiProviderRefusalField {
+  return (
+    findInErrorChain(error, (inner) =>
+      inner instanceof ApiProviderRefusalError ? inner.data : undefined
+    ) ?? {}
   )
 }
 
@@ -181,10 +195,11 @@ export function providerStartupFailureFact(cause?: unknown): SubmissionRejection
   if (providerLaunchFolderMissing(cause)) {
     return agentSessionFailureFact('launchFolderMissing')
   }
+  const apiRefusal = apiProviderRefusalOf(cause)
   const preparation = launchPreparationDiagnosticOf(cause)
   if (preparation) {
     return agentSessionFailureFact('launchPreparationFailed', {
-      detail: preparation,
+      ...(apiRefusal.apiProviderRefusal ? apiRefusal : { detail: preparation }),
       wslOffline: wslOfflineOf(cause)
     })
   }
@@ -199,7 +214,8 @@ export function providerStartupFailureFact(cause?: unknown): SubmissionRejection
     detail: providerDiagnosticOf(cause),
     argumentProblem: argumentProblemOf(cause),
     requestTimeout,
-    failedMcpServer: providerFailedMcpServerOf(cause)
+    failedMcpServer: providerFailedMcpServerOf(cause),
+    ...apiRefusal
   })
 }
 
@@ -236,17 +252,22 @@ function refusedStartFailureFact(
 ): SubmissionRejectionFact {
   const { refusal, diagnostic, argumentProblem } = cause
   const reason = refusal.details?.reason
+  const apiRefusal =
+    refusal.code === 'agent_session_operation_invalid'
+      ? apiProviderRefusalField(refusal.details)
+      : {}
   const typed = typedStartRefusal(reason)
   if (typed) {
     return agentSessionFailureFact(typed, {
       ...(refusal.code === 'agent_session_operation_invalid'
         ? { account: refusal.details?.account, wslOffline: refusal.details?.wslOffline }
         : {}),
-      detail: diagnostic
+      // The refusal's own sentence is all a failed preparation's detail says.
+      ...(apiRefusal.apiProviderRefusal ? apiRefusal : { detail: diagnostic })
     })
   }
   if (reason === 'providerStartFailed') {
-    return agentSessionFailureFact('providerStartFailed', { detail: diagnostic })
+    return agentSessionFailureFact('providerStartFailed', { detail: diagnostic, ...apiRefusal })
   }
   return agentSessionFailureFact(cause.newSession ? 'startFailed' : 'restartFailed', {
     detail: diagnostic,

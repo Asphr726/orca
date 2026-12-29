@@ -1,5 +1,6 @@
 // Persist durable write-failure facts with queued cards; choose words at display via agent-session-refusal-notice.ts.
 
+import type { ApiProviderRefusalCode } from '#shared/agent-accounts/api-provider-account'
 import type { AgentSessionAccountKind } from './agent-session-availability'
 import {
   readAgentSessionRefusalDetails,
@@ -91,12 +92,16 @@ type DurableRefusalFacts = {
     agentInstallation?: AgentCliInstallationProblem
     codexInstallation?: CodexInstallationProblem
     expiredAttachments?: readonly AgentSessionExpiredAttachment[]
+    apiProviderRefusal?: ApiProviderRefusalCode
   }
   agent_session_operation_unknown: { rewindReason?: AgentSessionRewindReason }
   /** A snapshot from when it was refused. */
   agent_session_ownership_unknown: { ownerVerdict?: AgentSessionOwnerVerdict }
   agent_session_identity_required: { otherFolder?: true }
-  structured_agent_session_unsupported: { agentInstallation?: AgentCliInstallationProblem }
+  structured_agent_session_unsupported: {
+    agentInstallation?: AgentCliInstallationProblem
+    apiProviderRefusal?: ApiProviderRefusalCode
+  }
 }
 
 const DURABLE_FACT_KEYS: Partial<Record<AgentSessionWireRefusalCode, readonly string[]>> = {
@@ -105,6 +110,7 @@ const DURABLE_FACT_KEYS: Partial<Record<AgentSessionWireRefusalCode, readonly st
     'account',
     'argumentProblem',
     'wslOffline',
+    'apiProviderRefusal',
     'agent',
     'targetAgent',
     'agentInstallation',
@@ -114,7 +120,7 @@ const DURABLE_FACT_KEYS: Partial<Record<AgentSessionWireRefusalCode, readonly st
   agent_session_operation_unknown: ['rewindReason'],
   agent_session_ownership_unknown: ['ownerVerdict'],
   agent_session_identity_required: ['otherFolder'],
-  structured_agent_session_unsupported: ['agentInstallation']
+  structured_agent_session_unsupported: ['agentInstallation', 'apiProviderRefusal']
 } satisfies { [C in keyof DurableRefusalFacts]: readonly (keyof DurableRefusalFacts[C])[] }
 
 export type AgentSessionWriteRefusalDetails<C extends AgentSessionWireRefusalCode> = {

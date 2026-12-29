@@ -8,8 +8,7 @@ import { agentSessionFailureSentence } from '../../../../../../shared/agent-sess
 import { structuredAgentSessionHostPlace } from '../../pane/ownership/use-structured-agent-session-host-label'
 import { agentSessionGoalControlWords } from '../../session/goals/agent-session-goal-control-words'
 import { agentSessionRestartNoteText } from './agent-session-restart-note-text'
-import { nativeChatCodexAccountMoveText } from './native-chat-codex-account-move-text'
-import { apiProviderRefusalText } from '@/lib/provider-accounts/api-provider-account-copy'
+import { getApiProviderError } from '@/lib/provider-accounts/api-provider-account-copy'
 import { sayAgentSessionFailureTranslated } from '@/lib/agent-session/failure-text/agent-session-failure-words-text'
 
 const REWORDABLE_FAILURE_KINDS: ReadonlySet<AgentSessionFailureFact['kind']> = new Set([
@@ -51,11 +50,8 @@ export function nativeChatFailureNoticeText({
   wslDistro?: string | null
   t: Translate
 }): string {
-  const accountWords =
-    nativeChatCodexAccountMoveText(failure, t) ??
-    (failure?.detail ? apiProviderRefusalText(failure.detail.text, t) : null)
-  if (accountWords) {
-    return accountWords
+  if (failure?.apiProviderRefusal) {
+    return getApiProviderError(failure.apiProviderRefusal, t).message
   }
   if (failure) {
     // Reword only text fully described by its fact; other host text may carry command advice.

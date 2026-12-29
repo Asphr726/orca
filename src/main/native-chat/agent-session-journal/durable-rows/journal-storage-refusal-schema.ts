@@ -18,6 +18,7 @@ const refusalDetails = lazyZodSchema(() =>
     account: text,
     argumentProblem: argumentProblem.optional(),
     wslOffline: z.object({ distro: z.string(), place: text }).optional(),
+    apiProviderRefusal: text,
     agent: text,
     targetAgent: text,
     agentInstallation: z

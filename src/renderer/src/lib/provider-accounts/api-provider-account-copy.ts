@@ -99,6 +99,8 @@ function getApiProviderRefusalText(code: ApiProviderRefusalCode, t: Translate): 
       return t('accounts.apiProvider.error.paidAccountRemote', english)
     case 'thread-account-gone':
       return t('accounts.apiProvider.error.threadAccountGone', english)
+    case 'account-move-refused':
+      return t('components.native-chat.codexAccountMove.refused', english)
   }
 }
 

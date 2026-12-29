@@ -2,7 +2,8 @@ import {
   nativeChatNotSignedInSentence,
   nativeChatSetupAction,
   nativeChatSignInHostWords,
-  nativeChatSignInNoticeView
+  nativeChatSignInNoticeView,
+  openApiAccountSettings
 } from '../../host-access/native-chat-sign-in-notice'
 import { sayAgentSessionFailureTranslated } from '@/lib/agent-session/failure-text/agent-session-failure-words-text'
 import { translate } from '@/i18n/i18n'
@@ -20,6 +21,7 @@ import {
   type MovedProjectChat
 } from '@/lib/agent-session/launch/structured-chat-moved-project'
 import type { AgentSessionRefusalReference } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { apiProviderRefusalField } from '#shared/agent-accounts/api-provider-account'
 import { agentSessionRefusalNamesTooOldCli } from '../../../../../../shared/agent-session/failures/agent-session-write-failure'
 import { joinSentences } from '../../../../../../shared/text/sentence-joining'
 import { agentSessionWriteNoticeText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
@@ -130,6 +132,13 @@ function nativeChatLaunchNotice(
         })
       ))
     : ''
+  const editAccount =
+    apiProviderRefusalField(failure?.details).apiProviderRefusal === 'account-broken'
+      ? {
+          label: t('accounts.apiProvider.editAction', 'Edit API account…'),
+          onClick: () => openApiAccountSettings(agentLabel)
+        }
+      : undefined
   const cliTooOld = agentSessionRefusalNamesTooOldCli(failure ?? undefined)
   // An argument problem already says the start failed; a too-old CLI says what chats need.
   const saysStartFailure =
@@ -144,6 +153,7 @@ function nativeChatLaunchNotice(
     kind: 'error',
     text: cause ? (saysStartFailure ? cause : joinSentences([message, cause])) : message,
     action:
+      editAccount ??
       nativeChatSetupAction(failure?.details?.reason, setup, t) ??
       nativeChatCliUpdateAction(cliTooOld, setup, t) ??
       (!retryable

@@ -180,6 +180,7 @@ export function sameAgentSessionFailureFact(
     a.retry?.status === b.retry?.status &&
     a.failedMcpServer === b.failedMcpServer &&
     a.agentUpdate === b.agentUpdate &&
+    a.apiProviderRefusal === b.apiProviderRefusal &&
     structuralValuesEqualIgnoringUndefined(a.requestTimeout, b.requestTimeout) &&
     structuralValuesEqualIgnoringUndefined(a.wslOffline, b.wslOffline) &&
     structuralValuesEqualIgnoringUndefined(a.argumentProblem, b.argumentProblem)
