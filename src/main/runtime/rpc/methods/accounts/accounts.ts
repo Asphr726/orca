@@ -4,6 +4,7 @@ import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
 import { DATA_ACCOUNT_METHODS } from './data-account-methods'
 import { CLAUDE_RESET_GRANT_METHOD } from './claude-reset-grant-method'
+import { refusePaidAccountSelection } from './paid-account-selection'
 import type { OrcadFeature } from '../../startup/orcad-readiness'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import { HostAccountSignInFlows } from '../../../agent-session/environment/host-account-sign-in-flows'
@@ -203,15 +204,23 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     ...notShared('accounts-admin'),
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: SelectClaudeAccountParams,
-    handler: async ({ accountId, ...options }, { runtime }) =>
-      runtime.selectClaudeAccount(accountId, options)
+    handler: async ({ accountId, ...options }, ctx) => {
+      // An answer to Ask selects nothing.
+      if (!options.answersAsk) {
+        refusePaidAccountSelection(ctx, 'claude', accountId)
+      }
+      return ctx.runtime.selectClaudeAccount(accountId, options)
+    }
   }),
   defineMethod({
     name: 'accounts.selectCodex',
     ...notShared('accounts-admin'),
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: SelectAccountParams,
-    handler: async (params, { runtime }) => runtime.selectCodexAccount(params.accountId)
+    handler: async (params, ctx) => {
+      refusePaidAccountSelection(ctx, 'codex', params.accountId)
+      return ctx.runtime.selectCodexAccount(params.accountId)
+    }
   }),
   defineMethod({
     // Use a distinct RPC: old hosts strip unknown target fields and could otherwise clear the host slot.
@@ -219,8 +228,10 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     ...notShared('accounts-admin'),
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: SelectCodexAccountForTargetParams,
-    handler: async (params, { runtime }) =>
-      runtime.selectCodexAccountForTarget(params.accountId, params.target)
+    handler: async (params, ctx) => {
+      refusePaidAccountSelection(ctx, 'codex', params.accountId)
+      return ctx.runtime.selectCodexAccountForTarget(params.accountId, params.target)
+    }
   }),
   defineMethod({
     name: 'accounts.consumeCodexResetCredit',
