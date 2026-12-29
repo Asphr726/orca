@@ -22,6 +22,7 @@ import {
 } from '@/lib/agent-session/launch/structured-chat-moved-project'
 import type { AgentSessionRefusalReference } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { apiProviderRefusalField } from '#shared/agent-accounts/api-provider-account'
+import { getApiProviderError } from '@/lib/provider-accounts/api-provider-account-copy'
 import { agentSessionRefusalNamesTooOldCli } from '../../../../../../shared/agent-session/failures/agent-session-write-failure'
 import { joinSentences } from '../../../../../../shared/text/sentence-joining'
 import { agentSessionWriteNoticeText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
@@ -123,8 +124,10 @@ function nativeChatLaunchNotice(
       ...(signInDetails ? { signInDetails } : {})
     }
   }
+  const { apiProviderRefusal } = apiProviderRefusalField(failure?.details)
   const cause = failure
-    ? (failure.causeText ??
+    ? ((apiProviderRefusal && getApiProviderError(apiProviderRefusal, t).message) ??
+      failure.causeText ??
       agentSessionWriteNoticeText(
         agentSessionRefusalCauseParts(failure, {
           ...(agentLabel ? { agentName: agentLabel } : {}),
@@ -133,7 +136,7 @@ function nativeChatLaunchNotice(
       ))
     : ''
   const editAccount =
-    apiProviderRefusalField(failure?.details).apiProviderRefusal === 'account-broken'
+    apiProviderRefusal === 'account-broken'
       ? {
           label: t('accounts.apiProvider.editAction', 'Edit API account…'),
           onClick: () => openApiAccountSettings(agentLabel)

@@ -12,7 +12,6 @@ import {
 } from '../../../../../shared/agent-session/failures/agent-session-write-failure'
 import { wslHostsAvailable } from '@/runtime/hosts/wsl/use-wsl-hosts-enabled'
 import { apiProviderRefusalField } from '#shared/agent-accounts/api-provider-account'
-import { getApiProviderError } from '@/lib/provider-accounts/api-provider-account-copy'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import {
@@ -122,13 +121,10 @@ export function structuredLaunchFailure(error: unknown): StructuredLaunchFailure
     ...agentSessionRefusalFailure(refusal),
     ...(holds ? { owner: refusal.details?.owner ?? null } : {})
   }
-  const { apiProviderRefusal } = apiProviderRefusalField(failure.details)
-  if (apiProviderRefusal) {
-    return { ...failure, causeText: getApiProviderError(apiProviderRefusal).message }
-  }
   const message = error instanceof Error ? error.message : undefined
-  return failure.code === 'agent_session_operation_invalid' &&
-    failure.details?.reason === 'notSignedIn' &&
+  return (apiProviderRefusalField(failure.details).apiProviderRefusal ||
+    (failure.code === 'agent_session_operation_invalid' &&
+      failure.details?.reason === 'notSignedIn')) &&
     message &&
     message !== failure.code
     ? { ...failure, causeText: message }
