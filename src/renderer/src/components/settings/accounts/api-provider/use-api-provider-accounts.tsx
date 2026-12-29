@@ -6,13 +6,13 @@ import { appStoreActions } from '@/store/actions'
 import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
-} from '../../../../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 import type {
   AddApiProviderAccountInput,
   ApiProviderAccountResult,
   ApiProviderAgent
-} from '../../../../../../shared/agent-accounts/api-provider-account'
-import { getManagedAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/api-provider-account'
+import { getManagedAccountPrimaryLabel } from '#shared/agent-accounts/managed-account-display-names'
 import {
   ApiProviderAccountDialog,
   type ApiProviderDialogInput,

@@ -3,8 +3,11 @@ import {
   getManagedAccountInlineLabel,
   getManagedAccountPrimaryLabel
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
-import { apiProviderSummary } from '../../../../../shared/agent-accounts/api-provider-account'
-import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
+import { apiProviderSummary } from '#shared/agent-accounts/api-provider-account'
+import {
+  apiProviderDetail,
+  isBrokenApiProviderAccount
+} from '@/lib/provider-accounts/api-provider-account-copy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
@@ -122,7 +125,7 @@ function claudeApiStatusTarget(
   account: ClaudeStatusAccount,
   apiProvider: NonNullable<ClaudeStatusAccount['apiProvider']>
 ) {
-  const needsEdit = account.needsSignIn === true
+  const needsEdit = isBrokenApiProviderAccount(account)
   return {
     id: account.id,
     usageAccountId: account.id,

@@ -10,7 +10,7 @@ import {
   type AutomaticAccountSwitchProvider
 } from '../../../../../../shared/settings/host-owned-settings'
 import type { PausedAccounts } from '../../../../../../shared/settings/paused-accounts'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useServerSettingValue, type HostSettingsReply } from '../../host-scope/use-host-setting'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
@@ -160,7 +160,7 @@ export function AutomaticApiAccountSwitchingSetting({
         label={label}
         description={t(
           'accounts.apiProvider.autoSwitch.description',
-          'After your subscriptions, automatic switching may move work to an API account. The API provider bills that use.'
+          'After your subscriptions, automatic switching may move work to an API account, which the provider bills. Turning this off does not change an account you selected yourself.'
         )}
         checked={apiAccounts}
         disabled={!enabled || saving}

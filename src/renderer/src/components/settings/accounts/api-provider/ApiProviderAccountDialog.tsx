@@ -3,7 +3,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import {
   getApiProviderError,
-  getApiProviderSaveFailedMessage,
   type ApiProviderError,
   type ApiProviderField
 } from '@/lib/provider-accounts/api-provider-account-copy'
@@ -25,7 +24,7 @@ import {
   sameApiProviderOrigin,
   type ApiProviderAccountResult,
   type ApiProviderAgent
-} from '../../../../../../shared/agent-accounts/api-provider-account'
+} from '#shared/agent-accounts/api-provider-account'
 import { ApiProviderTestStatus } from './ApiProviderTestStatus'
 import { testApiProviderAccount, type ApiProviderTestState } from './api-provider-test-state'
 
@@ -163,7 +162,7 @@ export function ApiProviderAccountDialog({
         setError(getApiProviderError(result.code, t))
       }
     } catch {
-      setError({ field: null, message: getApiProviderSaveFailedMessage(t) })
+      setError({ field: null, message: getApiProviderError('save-failed', t).message })
     }
     setSaving(false)
   }

@@ -1,16 +1,13 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import {
-  API_PROVIDER_ACCOUNT_ERROR_MESSAGES,
-  API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE,
-  type ApiProviderAccountErrorCode,
+  API_PROVIDER_REFUSAL_MESSAGES,
+  API_PROVIDER_USAGE_MESSAGE,
+  readApiProviderRefusalCode,
+  type ApiProviderRefusalCode,
   type ApiProviderTestResult,
   type ManagedAccountApiProviderSummary
-} from '../../../../shared/agent-accounts/api-provider-account'
-import {
-  getManagedAccountInlineLabel,
-  getManagedAccountPrimaryLabel
-} from '../../../../shared/agent-accounts/managed-account-display-names'
+} from '#shared/agent-accounts/api-provider-account'
 
 export function apiProviderHost(baseUrl: string): string {
   try {
@@ -29,167 +26,101 @@ export function getApiProviderBadgeLabel(t: Translate = translate): string {
   return t('accounts.apiProvider.badge', 'API')
 }
 
-/** An API account's `email` is only its name, so a rename replaces it instead of joining it. */
-export function getProviderAccountInlineLabel(account: {
-  email: string
-  displayName?: string
-  apiProvider?: unknown
-}): string {
-  return account.apiProvider
-    ? getManagedAccountPrimaryLabel(account)
-    : getManagedAccountInlineLabel(account)
-}
-
-/** The host's usage reading for an API account, matched to show it in the UI language. */
-const HOST_USAGE_REASON = 'Billed by the API provider, which reports no usage limits.'
-
-export function getApiProviderUsageReason(t: Translate = translate): string {
-  return t(
-    'accounts.apiProvider.usageReason',
-    'Billed by the API provider, which reports no usage limits.'
+/** A summary's own flag, or a Claude account folder that no longer holds the account. */
+export function isBrokenApiProviderAccount(account: {
+  apiProvider?: ManagedAccountApiProviderSummary
+  needsSignIn?: boolean
+}): boolean {
+  return (
+    account.apiProvider !== undefined &&
+    (account.apiProvider.broken === true || account.needsSignIn === true)
   )
 }
 
+export function getApiProviderUsageReason(t: Translate = translate): string {
+  return t('accounts.apiProvider.usageReason', API_PROVIDER_USAGE_MESSAGE)
+}
+
+/** The host's usage reading for an API account, shown in the UI language. */
 export function localizeApiProviderUsageReason(message: string, t: Translate = translate): string {
-  return message === HOST_USAGE_REASON ? getApiProviderUsageReason(t) : message
+  return message === API_PROVIDER_USAGE_MESSAGE ? getApiProviderUsageReason(t) : message
 }
 
 export type ApiProviderField = 'name' | 'baseUrl' | 'model' | 'apiKey'
 
 export type ApiProviderError = { field: ApiProviderField | null; message: string }
 
-export function getApiProviderError(
-  code: ApiProviderAccountErrorCode,
-  t: Translate = translate
-): ApiProviderError {
+const ERROR_FIELDS: Partial<Record<ApiProviderRefusalCode, ApiProviderField>> = {
+  'invalid-name': 'name',
+  'invalid-model': 'model',
+  'invalid-key': 'apiKey',
+  'key-required': 'apiKey',
+  'base-url-invalid': 'baseUrl',
+  'base-url-insecure': 'baseUrl',
+  'base-url-not-plain': 'baseUrl'
+}
+
+function getApiProviderRefusalText(code: ApiProviderRefusalCode, t: Translate): string {
+  const english = API_PROVIDER_REFUSAL_MESSAGES[code]
   switch (code) {
     case 'invalid-name':
-      return {
-        field: 'name',
-        message: t('accounts.apiProvider.error.name', 'Enter a name of up to 120 characters.')
-      }
+      return t('accounts.apiProvider.error.name', english)
     case 'invalid-model':
-      return {
-        field: 'model',
-        message: t(
-          'accounts.apiProvider.error.model',
-          'Enter a model name of up to 200 characters.'
-        )
-      }
+      return t('accounts.apiProvider.error.model', english)
     case 'invalid-key':
-      return {
-        field: 'apiKey',
-        message: t(
-          'accounts.apiProvider.error.key',
-          'Enter an API key of at most 1536 characters, without spaces or special characters.'
-        )
-      }
+      return t('accounts.apiProvider.error.key', english)
     case 'key-required':
-      return {
-        field: 'apiKey',
-        message: t(
-          'accounts.apiProvider.error.keyRequired',
-          'Enter the API key again: a saved key is only sent to the address it was saved for.'
-        )
-      }
+      return t('accounts.apiProvider.error.keyRequired', english)
     case 'base-url-invalid':
-      return {
-        field: 'baseUrl',
-        message: t(
-          'accounts.apiProvider.error.urlInvalid',
-          'Enter a valid base URL, such as https://api.example.com.'
-        )
-      }
+      return t('accounts.apiProvider.error.urlInvalid', english)
     case 'base-url-insecure':
-      return {
-        field: 'baseUrl',
-        message: t(
-          'accounts.apiProvider.error.urlInsecure',
-          'The base URL must use https. Only this computer may use http.'
-        )
-      }
+      return t('accounts.apiProvider.error.urlInsecure', english)
     case 'base-url-not-plain':
-      return {
-        field: 'baseUrl',
-        message: t(
-          'accounts.apiProvider.error.urlNotPlain',
-          'The base URL cannot contain a user name, password, query or fragment.'
-        )
-      }
+      return t('accounts.apiProvider.error.urlNotPlain', english)
     case 'host-unsupported':
-      return {
-        field: null,
-        message: t(
-          'accounts.apiProvider.error.hostUnsupported',
-          'API provider accounts are not supported on this host. They need the macOS Keychain.'
-        )
-      }
+      return t('accounts.apiProvider.error.hostUnsupported', english)
     case 'key-store-failed':
-      return {
-        field: null,
-        message: t(
-          'accounts.apiProvider.error.keyStore',
-          'The API key could not be saved in the macOS Keychain.'
-        )
-      }
+      return t('accounts.apiProvider.error.keyStore', english)
     case 'codex-too-old':
-      return {
-        field: null,
-        message: t(
-          'accounts.apiProvider.error.codexTooOld',
-          'API provider accounts need Codex 0.129.0 or later. Update Codex and try again.'
-        )
-      }
+      return t('accounts.apiProvider.error.codexTooOld', english)
     case 'account-missing':
-      return {
-        field: null,
-        message: t('accounts.apiProvider.error.missing', 'That account no longer exists.')
-      }
+      return t('accounts.apiProvider.error.missing', english)
     case 'not-api-account':
-      return {
-        field: null,
-        message: t(
-          'accounts.apiProvider.error.notApi',
-          'That account is not an API provider account.'
-        )
-      }
+      return t('accounts.apiProvider.error.notApi', english)
     case 'account-broken':
-      return {
-        field: null,
-        message: t(
-          'accounts.apiProvider.error.broken',
-          'This account is missing its key or its configuration. Edit and save it again.'
-        )
-      }
+      return t('accounts.apiProvider.error.broken', english)
     case 'launch-settings-unreadable':
-      return {
-        field: null,
-        message: t(
-          'accounts.apiProvider.error.launchSettings',
-          'The file passed to Claude with --settings could not be read, so it cannot be combined with this API provider account.'
-        )
-      }
+      return t('accounts.apiProvider.error.launchSettings', english)
     case 'save-failed':
-      return { field: null, message: getApiProviderSaveFailedMessage(t) }
+      return t('accounts.apiProvider.error.saveFailed', english)
+    case 'no-sign-in':
+      return t('accounts.apiProvider.error.noSignIn', english)
+    case 'paid-account-remote':
+      return t('accounts.apiProvider.error.paidAccountRemote', english)
+    case 'thread-account-gone':
+      return t('accounts.apiProvider.error.threadAccountGone', english)
   }
 }
 
-export function getApiProviderSaveFailedMessage(t: Translate = translate): string {
-  return t('accounts.apiProvider.error.saveFailed', 'The API provider account could not be saved.')
+export function getApiProviderError(
+  code: ApiProviderRefusalCode,
+  t: Translate = translate
+): ApiProviderError {
+  return { field: ERROR_FIELDS[code] ?? null, message: getApiProviderRefusalText(code, t) }
 }
 
-/** A refusal the host sent as fixed English, in the UI language; null for any other message. */
-export function apiProviderRefusalText(message: string, t: Translate = translate): string | null {
-  if (message === API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE) {
-    return t(
-      'accounts.apiProvider.error.noSignIn',
-      'This account uses an API key and has no sign-in. Edit the account to change its key.'
-    )
-  }
-  const code = (
-    Object.keys(API_PROVIDER_ACCOUNT_ERROR_MESSAGES) as ApiProviderAccountErrorCode[]
-  ).find((entry) => API_PROVIDER_ACCOUNT_ERROR_MESSAGES[entry] === message)
-  return code ? getApiProviderError(code, t).message : null
+/** A host refusal in the UI language; null for any other error. */
+export function apiProviderRefusalText(error: unknown, t: Translate = translate): string | null {
+  const code = readApiProviderRefusalCode(error)
+  return code ? getApiProviderRefusalText(code, t) : null
+}
+
+/** Replaces a refusal's English inside a longer host message, such as a failed terminal spawn. */
+export function localizeApiProviderRefusalIn(message: string, t: Translate = translate): string {
+  const code = readApiProviderRefusalCode(message)
+  return code
+    ? message.replace(API_PROVIDER_REFUSAL_MESSAGES[code], () => getApiProviderRefusalText(code, t))
+    : message
 }
 
 export type ApiProviderTestOutcome = {

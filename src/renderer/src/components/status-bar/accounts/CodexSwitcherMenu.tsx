@@ -25,6 +25,7 @@ import { usageResetTimes } from '../../../../../shared/agent-usage/rate-limits/w
 import { AccountSwitchSection } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { useCodexSwitcherController } from './use-codex-switcher-controller'
+import { InlineApiAccountEditAction } from './InlineApiAccountEditAction'
 import { ApiProviderBadge } from '../../settings/accounts/api-provider/ApiProviderBadge'
 import { getApiProviderUsageReason } from '@/lib/provider-accounts/api-provider-account-copy'
 import { getApiAccountSelectElsewhereReason } from '../../settings/accounts/api-provider/api-provider-availability'
@@ -106,6 +107,15 @@ function CodexSwitcherForOwner({
   } = useCodexSwitcherController(codex, ownerUsage, owner, asSubmenu)
 
   const isBusy = isSwitching || reauthenticatingAccountId !== null
+  const openAccountSettings = (): void => {
+    openSettingsTarget({
+      pane: 'accounts',
+      repoId: null,
+      sectionId: 'accounts-codex',
+      hostScope: owner.target
+    })
+    openSettingsPage()
+  }
   const signInRequired = codex.status === 'error' && isCodexUsageSignInRequired(codex)
   const authFailureAccount = codex.usageMetadata?.authFailureAccount
   const authFailureMatchesActive =
@@ -151,6 +161,7 @@ function CodexSwitcherForOwner({
       target.apiProvider && !target.active
         ? getApiAccountSelectElsewhereReason(hasActiveRuntimeEnvironment, t)
         : null
+    const needsEdit = target.needsEdit === true && selectElsewhereReason === null
     return (
       <AccountSwitchRowItem
         label={target.name}
@@ -167,13 +178,20 @@ function CodexSwitcherForOwner({
         onSelect={(event) => {
           // Why: keep the menu open so the follow-up "restart live Codex tabs" prompt stays in this interaction.
           event.preventDefault()
-          if (!target.active) {
+          if (target.active) {
+            return
+          }
+          if (needsEdit) {
+            openAccountSettings()
+          } else {
             void handleSelectAccount(target.id, target.runtimeTarget)
           }
         }}
         disabled={isBusy || target.active || selectElsewhereReason !== null}
         action={
-          showSignInAction ? (
+          needsEdit ? (
+            <InlineApiAccountEditAction accountLabel={target.label} onEdit={openAccountSettings} />
+          ) : showSignInAction ? (
             <InlineUsageSignInAction
               accountLabel={target.label}
               isSigningIn={reauthenticatingAccountId === target.id}
@@ -263,6 +281,13 @@ function CodexSwitcherForOwner({
         'Open Codex details and account switcher'
       )}
       variant="account"
+      accountStatus={
+        activeTarget?.needsEdit ? (
+          <div role="status" className="font-medium">
+            {t('accounts.apiProvider.needsEditing', 'Needs editing')}
+          </div>
+        ) : undefined
+      }
       usageSignInHint={
         activeSignInRequired
           ? canSignInLocally
@@ -328,15 +353,7 @@ function CodexSwitcherForOwner({
           heading={t('auto.components.status.bar.AccountSwitchList.accounts', 'Accounts')}
           targets={selectedGroup?.targets ?? []}
           panelShowsActiveAccount={!(activeSignInRequired && canSignInLocally)}
-          onOpenSettings={() => {
-            openSettingsTarget({
-              pane: 'accounts',
-              repoId: null,
-              sectionId: 'accounts-codex',
-              hostScope: owner.target
-            })
-            openSettingsPage()
-          }}
+          onOpenSettings={openAccountSettings}
         >
           {rows.filter((row) => !isUnavailableUsageRow(row)).map(renderRow)}
           {unavailableUsageRows.length > 0 ? (

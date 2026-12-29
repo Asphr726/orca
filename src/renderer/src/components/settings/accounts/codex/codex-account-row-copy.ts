@@ -3,7 +3,10 @@ import { getCodexAccountDisplayDetail } from '../../../../../../shared/agent-acc
 import { getManagedAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import type { Translate } from '@/i18n/use-translate'
 import { getProviderAccountRuntime } from '../../../provider-accounts/provider-account-visibility'
-import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
+import {
+  apiProviderDetail,
+  isBrokenApiProviderAccount
+} from '@/lib/provider-accounts/api-provider-account-copy'
 import {
   formatLastSignedIn,
   getCodexAccountRuntimeLabel,
@@ -41,6 +44,12 @@ export function codexAccountRowCopy({
     namedEmail,
     detail,
     plan,
+    isBrokenApiProviderAccount(account)
+      ? t(
+          'accounts.apiProvider.brokenHint',
+          'Missing its key or configuration. Edit and save it again.'
+        )
+      : null,
     needsReauthentication
       ? t(
           'auto.components.settings.AccountsPane.3d245ef7d9',

@@ -1,4 +1,4 @@
-import type { ManagedAccountApiProviderSummary } from '../../../../../shared/agent-accounts/api-provider-account'
+import type { ManagedAccountApiProviderSummary } from '#shared/agent-accounts/api-provider-account'
 import type { RateLimitRuntimeTarget } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { resolveLocalAccountRuntimeTarget } from '../../../../../shared/agent-accounts/local-account-runtime'
 import { claudeInactiveUsageId } from '../../../../../shared/agent-accounts/claude/claude-system-default-usage'
@@ -13,6 +13,8 @@ export type CodexStatusRuntimeTarget = {
 
 export type CodexStatusSwitchTarget = {
   apiProvider?: ManagedAccountApiProviderSummary
+  /** An API account missing its key or configuration; only saving it again fixes it. */
+  needsEdit?: boolean
   id: string | null
   /** Full one-line label, e.g. for the details header. */
   label: string

@@ -7,7 +7,7 @@ import type {
   ApiProviderAgent,
   ApiProviderTestResult,
   TestApiProviderAccountInput
-} from '../../../../../../shared/agent-accounts/api-provider-account'
+} from '#shared/agent-accounts/api-provider-account'
 
 export type ApiProviderTestState =
   | { phase: 'running'; sendingMessage: boolean }

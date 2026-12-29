@@ -7,8 +7,11 @@ import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-ac
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
 import { translate } from '@/i18n/i18n'
-import { apiProviderSummary } from '../../../../../shared/agent-accounts/api-provider-account'
-import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
+import { apiProviderSummary } from '#shared/agent-accounts/api-provider-account'
+import {
+  apiProviderDetail,
+  isBrokenApiProviderAccount
+} from '@/lib/provider-accounts/api-provider-account-copy'
 import {
   getCodexAccountDisplayDetail,
   getCodexAccountDisplayLabel
@@ -109,11 +112,23 @@ function getCodexStatusAccountsForTarget(
 function codexAccountStatusNames(
   account: CodexStatusAccount,
   peers: CodexStatusAccount[]
-): Pick<CodexStatusSwitchTarget, 'label' | 'name' | 'detail' | 'apiProvider'> {
+): Pick<CodexStatusSwitchTarget, 'label' | 'name' | 'detail' | 'apiProvider' | 'needsEdit'> {
   const name = getManagedAccountPrimaryLabel(account)
   const { apiProvider } = account
   if (apiProvider) {
-    return { label: name, name, detail: apiProviderDetail(apiProvider), apiProvider }
+    const needsEdit = isBrokenApiProviderAccount(account)
+    return {
+      label: name,
+      name,
+      detail: [
+        needsEdit ? translate('accounts.apiProvider.needsEditing', 'Needs editing') : null,
+        apiProviderDetail(apiProvider)
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      apiProvider,
+      ...(needsEdit ? { needsEdit: true } : {})
+    }
   }
   return {
     label: getCodexAccountDisplayLabel(account, peers),
@@ -219,17 +234,22 @@ function withCodexDisplayName(
 }
 
 function getCodexStatusAccountsFromSettings(
-  settings: CodexStatusAccountSettings | null | undefined
+  settings: CodexStatusAccountSettings | null | undefined,
+  runtimeState: CodexRateLimitAccountsState
 ): CodexRateLimitAccountsState | null {
   if (!settings) {
     return null
   }
+  // Only the host can tell that a saved key or configuration is gone.
+  const broken = new Set(
+    runtimeState.accounts.filter((row) => row.apiProvider?.broken).map((row) => row.id)
+  )
   return {
     accounts: settings.codexManagedAccounts
       .map((account) => ({
         id: account.id,
         email: account.email,
-        ...apiProviderSummary(account.apiProvider),
+        ...apiProviderSummary(account.apiProvider, broken.has(account.id)),
         ...withCodexDisplayName(settings, account.id),
         managedHomeRuntime: account.managedHomeRuntime ?? 'host',
         wslDistro: account.wslDistro ?? null,
@@ -264,5 +284,5 @@ export function resolveCodexStatusAccountState(
   if (ownerEnvironmentId) {
     return runtimeState
   }
-  return getCodexStatusAccountsFromSettings(settings) ?? runtimeState
+  return getCodexStatusAccountsFromSettings(settings, runtimeState) ?? runtimeState
 }

@@ -61,7 +61,7 @@ export function getCodexAccountErrorDescription(error: unknown): string {
   const normalizedMessage = message.toLowerCase()
 
   // Normalize expected auth failures into actionable guidance without Electron wrappers or raw upstream wording.
-  const signInText = apiProviderRefusalText(message) ?? codexSignInFailureText(message)
+  const signInText = apiProviderRefusalText(error) ?? codexSignInFailureText(message)
   if (signInText) {
     return signInText
   }
@@ -140,7 +140,7 @@ export function getClaudeAccountErrorDescription(error: unknown): string {
     .replace(/^Error:\s*/i, '')
     .trim()
   return (
-    apiProviderRefusalText(message) ??
+    apiProviderRefusalText(error) ??
     claudeSignInRefusalText(message || CLAUDE_SIGN_IN_FAILED_MESSAGE) ??
     message
   )

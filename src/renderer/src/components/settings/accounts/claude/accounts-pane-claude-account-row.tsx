@@ -1,4 +1,5 @@
 import type { ClaudeRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import { isBrokenApiProviderAccount } from '@/lib/provider-accounts/api-provider-account-copy'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
@@ -90,7 +91,8 @@ export function renderClaudeAccountRow(
       accountRuntimeView
     )
 
-  const needsSignIn = account.needsSignIn === true
+  const broken = isBrokenApiProviderAccount(account)
+  const needsSignIn = broken || account.needsSignIn === true
   const selectElsewhereReason =
     account.apiProvider && !isActive
       ? getApiAccountSelectElsewhereReason(isRemoteAccountScope, t)
@@ -143,7 +145,7 @@ export function renderClaudeAccountRow(
         provider: 'claude',
         accountId: account.id,
         apiProvider: account.apiProvider,
-        broken: needsSignIn,
+        broken,
         disabled: isBusy,
         identity: copy.identity,
         control: model.apiAccounts,
@@ -206,7 +208,7 @@ export function renderClaudeAccountRow(
         </>
       }
       usage={
-        account.needsSignIn ? undefined : (
+        needsSignIn ? undefined : (
           <AccountCardUsage
             provider="claude"
             reading={reading}

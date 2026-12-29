@@ -6,7 +6,10 @@ import {
   getClaudeAccountOrganizationLabel
 } from '@/lib/provider-accounts/claude-account-label'
 import { getProviderAccountRuntime } from '../../../provider-accounts/provider-account-visibility'
-import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
+import {
+  apiProviderDetail,
+  isBrokenApiProviderAccount
+} from '@/lib/provider-accounts/api-provider-account-copy'
 import {
   formatLastSignedIn,
   getClaudeAccountRuntimeLabel,
@@ -45,7 +48,7 @@ export function claudeAccountRowCopy({
         { value0: mismatchedLogin }
       )
     : account.apiProvider
-      ? account.needsSignIn
+      ? isBrokenApiProviderAccount(account)
         ? t(
             'accounts.apiProvider.brokenHint',
             'Missing its key or configuration. Edit and save it again.'

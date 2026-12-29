@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { resolveClientEnvironmentFooter } from '@/app-shell/platform/client-environment-info'
+import { localizeApiProviderRefusalIn } from '@/lib/provider-accounts/api-provider-account-copy'
 import { ANTIGRAVITY_NATIVE_ACCOUNT_CHANGED } from '../../../../../shared/agent-accounts/antigravity/antigravity-launch-messages'
 import {
   LEGACY_PTY_ALLOCATION_HINT,
@@ -34,7 +35,7 @@ export function localizeTerminalSpawnHints(error: string, t: Translate = transla
   )
   // Why a replacer: a translation containing `$&` would otherwise be read as a substitution.
   // The cap's counts are for agents; the toast keeps its translated hint.
-  return withoutTerminalHostCapCounts(error)
+  return localizeApiProviderRefusalIn(withoutTerminalHostCapCounts(error), t)
     .replaceAll(LEGACY_PTY_ALLOCATION_HINT, () => ptyAllocation)
     .replaceAll(PTY_ALLOCATION_HINT, () => ptyAllocation)
     .replaceAll(LEGACY_TERMINAL_PROCESS_LIMIT_HINT, () => processLimit)

@@ -14,7 +14,7 @@ import {
   DialogTitle
 } from '../../ui/dialog'
 import type { AccountsPaneSectionModel, RemoveAccountTarget } from './accounts-pane-types'
-import { getProviderAccountInlineLabel } from '@/lib/provider-accounts/api-provider-account-copy'
+import { getProviderAccountInlineLabel } from '@/lib/agent-session/accounts/provider-account-inline-label'
 
 type RemovableAccount = {
   id: string

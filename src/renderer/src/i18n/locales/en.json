@@ -25798,6 +25798,9 @@
       "movedProjectChat": {
         "text": "This project moved to the {{distro}} host, so new chats start there.",
         "open": "New chat there"
+      },
+      "codexAccountMove": {
+        "refused": "Codex couldn't continue this chat on the selected account, so nothing was sent. Select the account it ran on before to continue it."
       }
     },
     "tab": {
@@ -29032,7 +29035,7 @@
       "autoSwitch": {
         "title": "Allow automatic switching to API accounts",
         "excluded": "Automatic switching to API accounts is off",
-        "description": "After your subscriptions, automatic switching may move work to an API account. The API provider bills that use."
+        "description": "After your subscriptions, automatic switching may move work to an API account, which the provider bills. Turning this off does not change an account you selected yourself."
       },
       "codexRemove": "Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
       "claudeRemove": "Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
@@ -29051,10 +29054,12 @@
         "codexTooOld": "API provider accounts need Codex 0.129.0 or later. Update Codex and try again.",
         "missing": "That account no longer exists.",
         "notApi": "That account is not an API provider account.",
-        "broken": "This account is missing its key or its configuration. Edit and save it again.",
+        "broken": "This API provider account is missing its key or its configuration. Edit and save it again in Settings > Accounts.",
         "launchSettings": "The file passed to Claude with --settings could not be read, so it cannot be combined with this API provider account.",
         "saveFailed": "The API provider account could not be saved.",
-        "noSignIn": "This account uses an API key and has no sign-in. Edit the account to change its key."
+        "noSignIn": "This account uses an API key and has no sign-in. Edit the account to change its key.",
+        "paidAccountRemote": "This account is billed by its API provider. Select it on the computer that runs Orca.",
+        "threadAccountGone": "This Codex session ran on an API provider account that is no longer in Orca, so it was not resumed on another account."
       },
       "test": {
         "sending": "Sending a test message…",

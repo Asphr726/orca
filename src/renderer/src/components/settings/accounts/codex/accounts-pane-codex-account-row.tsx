@@ -1,4 +1,5 @@
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import { isBrokenApiProviderAccount } from '@/lib/provider-accounts/api-provider-account-copy'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selectCodexProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
@@ -123,8 +124,9 @@ export function renderCodexAccountRow(
     account.apiProvider && !isActive
       ? getApiAccountSelectElsewhereReason(isRemoteAccountScope, t)
       : null
+  const broken = isBrokenApiProviderAccount(account)
   const selectAccount =
-    canSelect && !selectElsewhereReason
+    canSelect && !selectElsewhereReason && !broken
       ? () => {
           void runCodexAccountAction(
             `select:${account.id}`,
@@ -171,8 +173,7 @@ export function renderCodexAccountRow(
         provider: 'codex',
         accountId: account.id,
         apiProvider: account.apiProvider,
-        // The host reports no broken state for Codex; selecting or launching says so instead.
-        broken: false,
+        broken,
         disabled: isBusy,
         identity: copy.identity,
         control: model.apiAccounts,

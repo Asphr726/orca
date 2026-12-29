@@ -4,7 +4,7 @@ import { getApiProviderUsageReason } from '@/lib/provider-accounts/api-provider-
 import type {
   ApiProviderAgent,
   ManagedAccountApiProviderSummary
-} from '../../../../../../shared/agent-accounts/api-provider-account'
+} from '#shared/agent-accounts/api-provider-account'
 import { AccountUsageUnavailable } from '../../../status-bar/accounts/AccountUsageGauge'
 import { Button } from '../../../ui/button'
 import { AccountCardTag } from '../account-card'

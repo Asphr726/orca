@@ -48,7 +48,7 @@ export const getApiAccountSwitchingSearchEntries = createLocalizedCatalog(
       ),
       description: translate(
         'accounts.apiProvider.autoSwitch.description',
-        'After your subscriptions, automatic switching may move work to an API account. The API provider bills that use.'
+        'After your subscriptions, automatic switching may move work to an API account, which the provider bills. Turning this off does not change an account you selected yourself.'
       ),
       keywords: keywords()
     }

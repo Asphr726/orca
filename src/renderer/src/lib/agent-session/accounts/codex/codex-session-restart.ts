@@ -1,4 +1,4 @@
-import { getProviderAccountInlineLabel } from '@/lib/provider-accounts/api-provider-account-copy'
+import { getProviderAccountInlineLabel } from '../provider-account-inline-label'
 import { getManagedAccountInlineLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'

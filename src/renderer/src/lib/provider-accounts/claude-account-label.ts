@@ -1,5 +1,5 @@
 import { getClaudeOrganizationLabel } from '../../../../shared/agent-accounts/managed-account-display-names'
-import { getProviderAccountInlineLabel } from './api-provider-account-copy'
+import { getProviderAccountInlineLabel } from '../agent-session/accounts/provider-account-inline-label'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type {

@@ -24497,6 +24497,9 @@
       "movedProjectChat": {
         "text": "此项目已移到 {{distro}} 主机，因此新聊天会在那里开始",
         "open": "在那里新建聊天"
+      },
+      "codexAccountMove": {
+        "refused": "Codex 无法在所选账户上继续此对话，因此没有发送任何内容。请选择它之前使用的账户以继续"
       }
     },
     "tab": {
@@ -28744,7 +28747,7 @@
       "autoSwitch": {
         "title": "允许自动切换到 API 账户",
         "excluded": "自动切换到 API 账户已关闭",
-        "description": "订阅账户用尽后，自动切换可能把工作转到 API 账户，相应用量由 API 提供商计费"
+        "description": "订阅账户用尽后，自动切换可能把工作转到 API 账户，相应用量由提供商计费。关闭此项不会改变你手动选择的账户"
       },
       "codexRemove": "Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上的 Codex 文件夹（包括 MCP 登录）。此操作无法撤销。如果此账户被选中，你下次启动的 Codex 将使用系统默认",
       "claudeRemove": "Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上自己的 Claude 文件夹。你的系统默认登录以及与其共享的聊天记录会保留。如果此账户被选中，你下次启动的 Claude 将使用系统默认",
@@ -28763,10 +28766,12 @@
         "codexTooOld": "API 提供商账户需要 Codex 0.129.0 或更高版本。请更新 Codex 后重试",
         "missing": "该账户已不存在",
         "notApi": "该账户不是 API 提供商账户",
-        "broken": "此账户缺少密钥或配置，请编辑后重新保存",
+        "broken": "此 API 提供商账户缺少密钥或配置，请在“设置 > 账户”中编辑后重新保存",
         "launchSettings": "无法读取通过 --settings 传给 Claude 的文件，因此不能与此 API 提供商账户合并使用",
         "saveFailed": "无法保存 API 提供商账户",
-        "noSignIn": "此账户使用 API 密钥，没有登录操作。请编辑账户以更换密钥"
+        "noSignIn": "此账户使用 API 密钥，没有登录操作。请编辑账户以更换密钥",
+        "paidAccountRemote": "此账户由其 API 提供商计费，请在运行 Orca 的电脑上选择它",
+        "threadAccountGone": "此 Codex 会话使用过的 API 提供商账户已不在 Orca 中，因此没有用其他账户恢复它"
       },
       "test": {
         "sending": "正在发送测试消息…",

@@ -12,6 +12,29 @@
         "reviewBody_other": "{{count}} Antigravity sessions weren't moved to {{next}}."
       }
     },
+    "apiProvider": {
+      "error": {
+        "broken": "This API provider account is missing its key or its configuration. Edit and save it again in Settings > Accounts.",
+        "codexTooOld": "API provider accounts need Codex 0.129.0 or later. Update Codex and try again.",
+        "hostUnsupported": "API provider accounts are not supported on this host. They need the macOS Keychain.",
+        "key": "Enter an API key of at most 1536 characters, without spaces or special characters.",
+        "keyRequired": "Enter the API key again: a saved key is only sent to the address it was saved for.",
+        "keyStore": "The API key could not be saved in the macOS Keychain.",
+        "launchSettings": "The file passed to Claude with --settings could not be read, so it cannot be combined with this API provider account.",
+        "missing": "That account no longer exists.",
+        "model": "Enter a model name of up to 200 characters.",
+        "name": "Enter a name of up to 120 characters.",
+        "noSignIn": "This account uses an API key and has no sign-in. Edit the account to change its key.",
+        "notApi": "That account is not an API provider account.",
+        "paidAccountRemote": "This account is billed by its API provider. Select it on the computer that runs Orca.",
+        "saveFailed": "The API provider account could not be saved.",
+        "threadAccountGone": "This Codex session ran on an API provider account that is no longer in Orca, so it was not resumed on another account.",
+        "urlInsecure": "The base URL must use https. Only this computer may use http.",
+        "urlInvalid": "Enter a valid base URL, such as https://api.example.com.",
+        "urlNotPlain": "The base URL cannot contain a user name, password, query or fragment."
+      },
+      "usageReason": "Billed by the API provider, which reports no usage limits."
+    },
     "automaticSwitchReason": {
       "allCoolingDownModel": "All saved {{agent}} accounts are out of {{model}} usage. This chat will continue once one resets.",
       "allCoolingDownUnnamedModel": "All saved {{agent}} accounts are out of this model's usage. This chat will continue once one resets."
