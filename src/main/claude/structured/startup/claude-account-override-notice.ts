@@ -37,7 +37,9 @@ export function claudeAccountOverrideNotice(
   ) {
     return null
   }
-  const email = getClaudeProfileRouter()?.savedAccount(recipe.accountId)?.email
+  const account = getClaudeProfileRouter()?.savedAccount(recipe.accountId)
+  // An API provider account's launch blanks these credentials; its email is only its name.
+  const email = account?.apiProvider ? undefined : account?.email
   return email
     ? {
         // Stable per chat, so a later start on the same account and credential adds no second row.

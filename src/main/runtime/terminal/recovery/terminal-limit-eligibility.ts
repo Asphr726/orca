@@ -162,7 +162,7 @@ export function limitProjector(
         settings.providerAccountOrder?.[lane]
       )) {
         const block = switchDestinationBlock(account, paused)
-        if (account.id === selected || block === 'other-runtime') {
+        if (account.id === selected || block === 'other-runtime' || block === 'api-provider') {
           continue
         }
         tuple.push(account.id, block ?? account.lastAuthenticatedAt)

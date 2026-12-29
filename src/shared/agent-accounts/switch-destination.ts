@@ -5,6 +5,7 @@ export type SwitchDestinationAccount = {
   managedAuthRuntime?: 'host' | 'wsl'
   managedHomeRuntime?: 'host' | 'wsl'
   managedHomePath?: string
+  apiProvider?: unknown
 }
 
 /** Why automatic switching may not move this host onto a saved account; undefined when it may.
@@ -12,12 +13,16 @@ export type SwitchDestinationAccount = {
 export function switchDestinationBlock(
   account: SwitchDestinationAccount,
   paused: ReadonlySet<string>
-): 'other-runtime' | 'paused' | undefined {
+): 'other-runtime' | 'api-provider' | 'paused' | undefined {
   if (
     (account.managedAuthRuntime ?? account.managedHomeRuntime) === 'wsl' ||
     (account.managedHomePath !== undefined && parseWslUncPath(account.managedHomePath))
   ) {
     return 'other-runtime'
+  }
+  // Paid per use: only a person may move work onto it.
+  if (account.apiProvider) {
+    return 'api-provider'
   }
   return paused.has(account.id) ? 'paused' : undefined
 }
@@ -29,5 +34,8 @@ export function hasSwitchDestination(
   activeId: string | null | undefined,
   paused: ReadonlySet<string>
 ): boolean {
-  return accounts.some((a) => a.id !== activeId && !switchDestinationBlock(a, paused))
+  return (
+    !accounts.some((a) => a.id === activeId && a.apiProvider) &&
+    accounts.some((a) => a.id !== activeId && !switchDestinationBlock(a, paused))
+  )
 }

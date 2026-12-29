@@ -3,6 +3,7 @@ export type ClaudeAccountIdentity = {
   organizationUuid?: string | null
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
+  apiProvider?: unknown
 }
 
 export function claudeAccountDistroKey(distro: string | null | undefined): string {
@@ -10,7 +11,8 @@ export function claudeAccountDistroKey(distro: string | null | undefined): strin
 }
 
 export function claudeAccountIdentityKey(account: ClaudeAccountIdentity): string | null {
-  const email = account.email?.trim().toLowerCase()
+  // An API provider account's email is only its name.
+  const email = account.apiProvider ? undefined : account.email?.trim().toLowerCase()
   if (!email) {
     return null
   }

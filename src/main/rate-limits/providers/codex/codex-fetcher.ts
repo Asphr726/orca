@@ -39,6 +39,10 @@ import {
   runCodexAppServerProbe,
   supplementBackendMetadata
 } from './codex-app-server-spawn'
+import {
+  API_PROVIDER_USAGE_MESSAGE,
+  isApiProviderHome
+} from '../../../providers/accounts/api-provider/api-provider-home-marker'
 import { codexUnavailable, stoppedWslHomeRefusal } from './codex-rate-limit-unavailable'
 import { readUnselectedSystemDefaultCodexUsage } from './codex-usage-routing'
 
@@ -154,6 +158,13 @@ async function readCodexRateLimits(
 ): Promise<ProviderRateLimits> {
   if (options?.signal?.aborted) {
     return abortedCodexRateLimitResult()
+  }
+  // Without `apiKeyBilling`, which would price this provider's tokens at OpenAI's rates.
+  if (isApiProviderHome(options?.codexHomePath)) {
+    return {
+      ...codexUnavailable(API_PROVIDER_USAGE_MESSAGE, 'unavailable'),
+      usageMetadata: { failureKind: 'usage-unavailable' }
+    }
   }
   const authPresence = await probeCodexAuthPresence(options?.codexHomePath, {
     signal: options?.signal

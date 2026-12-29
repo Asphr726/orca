@@ -22,6 +22,7 @@ import { withUsageReadingAccount } from '../usage-reading-account'
 import { resolveLoginShellEnvironment } from '../../../shell-environment/login-shell-environment'
 import { findCopiedSystemDefaultMismatch } from './claude-copied-system-default'
 import { claudeUsesNonSubscriptionAuth } from './claude-non-subscription-auth'
+import { isApiProviderHome } from '../../../providers/accounts/api-provider/api-provider-home-marker'
 import * as A from './claude-usage-admission'
 import * as H from './claude-usage-holds'
 
@@ -42,6 +43,17 @@ async function readActiveClaudeRateLimits(
   const exp = options?.explicit === true
   const emitOutcome = (outcome: H.ClaudeUsageAdmissionOutcome, retryAtMs?: number) => {
     options?.onAdmissionOutcome?.(outcome, retryAtMs)
+  }
+  // Without `apiKeyBilling`, which would price this provider's tokens at Anthropic's rates.
+  if (
+    options?.authPreparation?.provenance !== 'system' &&
+    isApiProviderHome(options?.authPreparation?.configDir)
+  ) {
+    return makeClaudeUsageResult('unavailable', CLAUDE_NON_SUBSCRIPTION_USAGE_MESSAGE, {
+      authProvenance: options?.authPreparation?.provenance,
+      failureKind: 'usage-unavailable',
+      attemptedSources: []
+    })
   }
   const usageError = options?.authPreparation?.usageError
   if (usageError) {

@@ -1,3 +1,4 @@
+import type { ManagedAccountApiProvider } from '#shared/agent-accounts/api-provider-account'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import {
   isPerfNoticeOff,
@@ -20,21 +21,37 @@ type SettledSettingsReader = {
   readSettledSettings: () => Promise<GlobalSettings>
 }
 
-function withoutClaudeUsers<T extends Partial<GlobalSettings>>(settings: T): T {
-  const accounts = settings.claudeManagedAccounts?.map((row) => ({ ...row, claudeUser: undefined }))
-  return accounts ? { ...settings, claudeManagedAccounts: accounts } : settings
+/** A window needs neither who a Claude login is nor which Keychain item holds an account's key. */
+function withoutAccountSecrets<T extends Partial<GlobalSettings>>(settings: T): T {
+  const { claudeManagedAccounts: claude, codexManagedAccounts: codex } = settings
+  return {
+    ...settings,
+    ...(claude && {
+      claudeManagedAccounts: claude.map((row) => ({
+        ...withoutKeyRevision(row),
+        claudeUser: undefined
+      }))
+    }),
+    ...(codex?.some((row) => row.apiProvider) && {
+      codexManagedAccounts: codex.map(withoutKeyRevision)
+    })
+  }
+}
+
+function withoutKeyRevision<T extends { apiProvider?: ManagedAccountApiProvider }>(row: T): T {
+  return row.apiProvider ? { ...row, apiProvider: { ...row.apiProvider, keyRevision: '' } } : row
 }
 
 /** The settings a window may read. */
 export function windowSettings(settings: GlobalSettings): GlobalSettings {
-  return withoutClaudeUsers(withEffectiveSharedCodexServersSetting(settings))
+  return withoutAccountSecrets(withEffectiveSharedCodexServersSetting(settings))
 }
 
 export function settingsChangedPayload(
   updates: Partial<GlobalSettings>,
   settings: GlobalSettings
 ): Partial<GlobalSettings> {
-  const shown = withoutClaudeUsers(updates)
+  const shown = withoutAccountSecrets(updates)
   return 'experimentalSharedCodexServers' in updates ||
     'experimentalSharedCodexServersUserSet' in updates
     ? { ...shown, experimentalSharedCodexServers: sharedCodexServersEnabled(settings) }

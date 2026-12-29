@@ -32,12 +32,16 @@ export const isAutomaticAccountSwitchProvider = (
 const hasTwo = <T>(items: readonly T[] | null | undefined, match: (item: T) => boolean): boolean =>
   (items ?? []).filter(match).length >= 2
 
-const isSignedInHostClaude = (a: { managedAuthRuntime?: 'host' | 'wsl'; needsSignIn?: true }) =>
-  a.managedAuthRuntime !== 'wsl' && !a.needsSignIn
+type SwitchableClaude = {
+  managedAuthRuntime?: 'host' | 'wsl'
+  needsSignIn?: true
+  apiProvider?: unknown
+}
+const isSignedInHostClaude = (a: SwitchableClaude) =>
+  a.managedAuthRuntime !== 'wsl' && !a.needsSignIn && !a.apiProvider
 
-const hasTwoClaude = (
-  accounts: readonly { managedAuthRuntime?: 'host' | 'wsl'; needsSignIn?: true }[] | undefined
-) => hasTwo(accounts, isSignedInHostClaude)
+const hasTwoClaude = (accounts: readonly SwitchableClaude[] | undefined) =>
+  hasTwo(accounts, isSignedInHostClaude)
 
 function readLocalClaudeSwitchableEvidence(
   roster: readonly ClaudeManagedAccount[]

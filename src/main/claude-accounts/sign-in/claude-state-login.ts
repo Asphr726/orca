@@ -59,10 +59,17 @@ export async function readClaudeStateObjectAsync(
   return { kind: 'parsed', value: null }
 }
 
-type ClaudeLoginIdentity = Pick<ClaudeManagedAccount, 'email' | 'organizationUuid' | 'claudeUser'>
+type ClaudeLoginIdentity = Pick<
+  ClaudeManagedAccount,
+  'email' | 'organizationUuid' | 'claudeUser' | 'apiProvider'
+>
 
 /** Claude's own IDs decide when both sides have them. Otherwise missing organization IDs permit an email-only match. */
 export function isSameClaudeLogin(left: ClaudeLoginIdentity, right: ClaudeLoginIdentity): boolean {
+  // An API provider account has no login; its email is only its name.
+  if (left.apiProvider || right.apiProvider) {
+    return false
+  }
   if (left.claudeUser && right.claudeUser) {
     return isDeepStrictEqual(left.claudeUser, right.claudeUser)
   }

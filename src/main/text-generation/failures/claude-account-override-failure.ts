@@ -28,7 +28,9 @@ function overriddenAccountText(env: Environment): string | null {
   }
   const router = getClaudeProfileRouter()
   const account = router?.savedAccounts().find(({ id }) => router.accountHome(id) === home)
-  return account ? claudeAccountOverrideText(credential, account.email) : null
+  return account && !account.apiProvider
+    ? claudeAccountOverrideText(credential, account.email)
+    : null
 }
 
 /** A one-shot Claude run makes no start report, so its failure names the credential it ran on. */

@@ -155,7 +155,7 @@ export async function resolveNextHostAccount(input: {
     settings.providerAccountOrder?.[provider]
   )
   const candidates = order.accountsAfterInOrder(ordered, activeAccount.id)
-  if (!candidates.length) {
+  if (!candidates.length || roster.some((a) => a.id === activeAccount.id && a.apiProvider)) {
     return { reason: 'no-other-account' }
   }
   const paused = readPausedAccountIds(settings, provider)
@@ -246,7 +246,11 @@ export async function resolveNextHostAccount(input: {
   for (const account of candidates) {
     input.assertCurrent?.()
     const block = switchDestinationBlock(account, paused)
-    if (block === 'other-runtime' || (provider === 'claude' && router === undefined)) {
+    if (
+      block === 'other-runtime' ||
+      block === 'api-provider' ||
+      (provider === 'claude' && router === undefined)
+    ) {
       continue
     }
     if (block === 'paused') {

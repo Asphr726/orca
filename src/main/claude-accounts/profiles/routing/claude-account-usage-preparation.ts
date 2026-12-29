@@ -21,7 +21,7 @@ export async function isClaudeAccountFolderMismatchedAsync(
   accountId: string
 ): Promise<boolean> {
   const saved = router.savedAccount(accountId)
-  if (!saved) {
+  if (!saved || saved.apiProvider) {
     return false
   }
   const stateFile = await claudeStateFileAsync(router.accountHome(accountId), router.userHome)
@@ -61,7 +61,12 @@ export function claudeAccountUsagePreparation(
     }
   }
   const home = router.accountHome(accountId)
-  if (saved && login && !isClaudeFolderLoginForAccount(router.savedAccounts(), saved, login)) {
+  if (
+    saved &&
+    !saved.apiProvider &&
+    login &&
+    !isClaudeFolderLoginForAccount(router.savedAccounts(), saved, login)
+  ) {
     return {
       configDir: home,
       envPatch: {},
