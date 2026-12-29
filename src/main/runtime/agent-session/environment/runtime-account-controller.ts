@@ -224,11 +224,11 @@ export class RuntimeAccountController {
     } = {}
   ): Promise<ClaudeAccountSelectResult> {
     const { claudeAccounts } = this.requireServices()
-    if (options.movesRunningSessions) {
+    // An answer to Ask selects nothing, so it can never undo a later switch or start paid use.
+    if (options.movesRunningSessions && !options.answersAsk) {
       return claudeAccounts.selectAccount(accountId)
     }
     const before = claudeAccounts.listAccounts()
-    // An answer to Ask selects nothing, so it can never undo a later switch.
     const after = options.answersAsk
       ? await claudeAccounts.withSystemDefaultSignInStatus(before)
       : await claudeAccounts.selectAccount(accountId)
