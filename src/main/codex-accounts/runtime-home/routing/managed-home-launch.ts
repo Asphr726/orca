@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { ApiProviderAccountError } from '#shared/agent-accounts/api-provider-account'
 import type { CodexManagedAccount } from '#shared/agent-accounts/managed-account-types'
 import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
 import {
@@ -6,6 +7,7 @@ import {
   syncSystemCodexResourcesIntoManagedHome
 } from '../../../codex/configuration/homes/codex-home-paths'
 import { syncSystemConfigIntoManagedCodexHome } from '../../../codex/configuration/settings/codex-config-mirror'
+import { assertApiProviderAccountReady } from '../../../providers/accounts/api-provider/api-provider-account-check'
 import { CodexCredentialAbsenceGrace } from '../../credentials/codex-credential-absence-grace'
 import { ManagedCodexHomeTemporarilyUnavailableError } from '../../managed-homes/host-codex-managed-home-ownership'
 import type { SharedMirrorBaseline } from '../credentials/shared-mirror-baseline'
@@ -32,6 +34,9 @@ export class ManagedHomeLaunch {
     preResolved?: CodexSelfContainedManagedHomeResolution
   ): Promise<string | null> {
     const resolved = preResolved ?? (await this.selection.resolveHomeAsync(account))
+    if (account.apiProvider && resolved.kind !== 'owned') {
+      throw new ApiProviderAccountError('account-broken')
+    }
     if (resolved.kind === 'indeterminate') {
       // Refuse launch without switching accounts behind a UI that still shows this selection.
       throw new ManagedCodexHomeTemporarilyUnavailableError()
@@ -44,7 +49,9 @@ export class ManagedHomeLaunch {
       this.selection.clear(account)
       return null
     }
+    await assertApiProviderAccountReady('codex', perAccountHome, account)
     if (
+      !account.apiProvider &&
       unavailableManagedHomePath &&
       normalizeRuntimePathForComparison(unavailableManagedHomePath) ===
         normalizeRuntimePathForComparison(perAccountHome)

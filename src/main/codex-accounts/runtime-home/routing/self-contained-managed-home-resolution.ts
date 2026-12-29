@@ -70,7 +70,8 @@ export function toSelfContainedManagedHomeResolution(
   }
   if (verdict.kind === 'untrusted') {
     console.warn('[codex-runtime-home] Refusing untrusted managed account home:', verdict.reason)
-    return { kind: 'untrusted' }
+    // Deselecting an API provider account would move its work to another credential.
+    return account.apiProvider ? { kind: 'indeterminate' } : { kind: 'untrusted' }
   }
   console.warn(
     '[codex-runtime-home] Managed account home is temporarily unreadable; keeping selection:',

@@ -1,4 +1,10 @@
 import { ipcMain } from 'electron'
+import type {
+  AddApiProviderAccountInput,
+  TestApiProviderAccountInput,
+  UpdateApiProviderAccountInput
+} from '#shared/agent-accounts/api-provider-account'
+import { apiProviderAccountResult } from '../../providers/accounts/api-provider/api-provider-account-operations'
 import type { ClaudeAccountService } from '../../claude-accounts/service'
 import type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { ClaudeHostRunningSessionsMove } from '../../../shared/agent-accounts/managed-account-types'
@@ -21,6 +27,15 @@ export function registerClaudeAccountIpcHandlers(
     'claudeAccounts:add',
     (_event, args?: ClaudeAccountSelectionTarget & { copyLink?: boolean }) =>
       claudeAccounts.addAccount(args, args?.copyLink)
+  )
+  ipc.handle('claudeAccounts:addApiAccount', (_event, args: AddApiProviderAccountInput) =>
+    apiProviderAccountResult(() => claudeAccounts.addApiAccount(args))
+  )
+  ipc.handle('claudeAccounts:updateApiAccount', (_event, args: UpdateApiProviderAccountInput) =>
+    apiProviderAccountResult(() => claudeAccounts.updateApiAccount(args))
+  )
+  ipc.handle('claudeAccounts:testApiAccount', (_event, args: TestApiProviderAccountInput) =>
+    apiProviderAccountResult(() => claudeAccounts.testApiAccount(args))
   )
   ipc.handle('claudeAccounts:cancelPendingLogin', () => claudeAccounts.cancelPendingLogin())
   ipc.handle(

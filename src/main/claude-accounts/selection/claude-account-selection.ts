@@ -39,6 +39,12 @@ import {
   savedClaudeManagedAccountSummary
 } from './observed-claude-managed-login'
 
+import {
+  apiProviderHomeMatches,
+  assertApiProviderAccountReady
+} from '../../providers/accounts/api-provider/api-provider-account-check'
+import { removeApiProviderKeyOf } from '../../providers/accounts/api-provider/api-provider-account-operations'
+
 export const CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE =
   "Orca couldn't delete this Claude account's folder. Quit any Claude running in this account, then remove it again."
 
@@ -134,6 +140,12 @@ export class ClaudeAccountSelection {
     if (mode === 'folders') {
       return { ...this.savedSummary(account), home }
     }
+    if (account.apiProvider) {
+      const summary = { ...this.savedSummary(account), home }
+      return apiProviderHomeMatches('claude', home, account)
+        ? summary
+        : { ...summary, needsSignIn: true }
+    }
     const login = readClaudeFolderLogin(claudeStateFile(home))
     if (login) {
       const settings = this.store.getSettings()
@@ -187,6 +199,7 @@ export class ClaudeAccountSelection {
       claudeManagedAccounts: accounts,
       ...(names ? { managedAccountDisplayNames: names } : {})
     })
+    await removeApiProviderKeyOf(account)
     this.rateLimits.evictInactiveClaudeCache(accountId)
     const { router } = this.runtimeAuth
     const toH = (a: ClaudeManagedAccount) => ({
@@ -238,7 +251,16 @@ export class ClaudeAccountSelection {
         throw new Error('That Claude account belongs to a different runtime.')
       }
       const { needsSignIn, home, runsOnSystemDefault } = this.summarize(account)
-      if (needsSignIn || (home && !runsOnSystemDefault && (await accountHoldsNoLogin(home)))) {
+      if (account.apiProvider) {
+        if (beforeCommit) {
+          throw new Error('Automatic switching does not use API provider accounts.')
+        }
+        const accountHome = this.runtimeAuth.router.accountHome(accountId)
+        await assertApiProviderAccountReady('claude', accountHome, account)
+      } else if (
+        needsSignIn ||
+        (home && !runsOnSystemDefault && (await accountHoldsNoLogin(home)))
+      ) {
         throw new Error(CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE)
       }
       effectiveTarget = accountTarget

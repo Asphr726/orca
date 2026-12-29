@@ -1,5 +1,7 @@
 import { codexLoginFields } from '../credentials/saved-codex-user'
 import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'
+import { API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE } from '#shared/agent-accounts/api-provider-account'
+import { signInError } from '../../telemetry/account-sign-in-telemetry'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -111,6 +113,9 @@ export class CodexAccountRegistration {
     login: (managedHomePath: string) => Promise<void> = this.dependencies.login
   ): Promise<CodexRateLimitAccountsState> {
     const account = this.dependencies.selection.requireAccount(accountId)
+    if (account.apiProvider) {
+      throw signInError(API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE, 'refused')
+    }
     const managedHomePath =
       await this.dependencies.managedHomePaths.ensureForReauthentication(account)
     const accountTarget = getCodexSelectionTargetForAccount(account)

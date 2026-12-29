@@ -29,8 +29,7 @@ function readConfig(home: string): string | null {
 }
 
 /** Compares before replacing: a running Codex and Orca's sync workers save this file too. */
-export function writeCodexApiProviderHome(home: string, account: ApiProviderAccountRecord): void {
-  writeApiProviderHome(home, apiProviderHomeOf('codex', account))
+function applyConfig(home: string): void {
   for (let attempt = 0; attempt < CONFIG_WRITE_ATTEMPTS; attempt++) {
     const current = readConfig(home)
     const next = applyCodexApiProviderConfig(current ?? '', home)
@@ -42,6 +41,25 @@ export function writeCodexApiProviderHome(home: string, account: ApiProviderAcco
     }
   }
   throw new ApiProviderAccountError('save-failed')
+}
+
+export function writeCodexApiProviderHome(home: string, account: ApiProviderAccountRecord): void {
+  writeApiProviderHome(home, apiProviderHomeOf('codex', account))
+  applyConfig(home)
+}
+
+/** Codex's own `/model` saves its pick in this file, which must not make the account unusable. */
+export function restoreCodexApiProviderConfig(
+  home: string,
+  account: ApiProviderAccountRecord
+): void {
+  try {
+    if (isDeepStrictEqual(readApiProviderHome(home), apiProviderHomeOf('codex', account))) {
+      applyConfig(home)
+    }
+  } catch {
+    // The check that follows refuses whatever could not be restored.
+  }
 }
 
 export function codexApiProviderHomeMatches(

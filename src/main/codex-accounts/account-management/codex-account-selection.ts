@@ -1,4 +1,6 @@
 import { bindCodexUser, codexLoginFields, savedCodexUser } from '../credentials/saved-codex-user'
+import { assertApiProviderAccountReady } from '../../providers/accounts/api-provider/api-provider-account-check'
+import { removeApiProviderKeyOf } from '../../providers/accounts/api-provider/api-provider-account-operations'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   CodexManagedAccount,
@@ -121,6 +123,7 @@ export class CodexAccountSelection {
       this.dependencies.lifecycle.onHostSystemDefaultSelected?.()
     }
 
+    await removeApiProviderKeyOf(account)
     await this.dependencies.removeManagedHome(account.managedHomePath, account.id)
     this.dependencies.rateLimits.evictInactiveCodexCache(accountId)
     this.dependencies.rateLimits.deleteAccountReadings?.('codex', accountId)
@@ -178,6 +181,7 @@ export class CodexAccountSelection {
       ) {
         throw new Error('That Codex account belongs to a different runtime.')
       }
+      await assertApiProviderAccountReady('codex', account.managedHomePath, account)
       if (beforeCommit) {
         const identity = this.dependencies.readIdentityFromHostHome(
           account.managedHomePath,
@@ -242,7 +246,11 @@ export class CodexAccountSelection {
     let labelChanged = false
     const accounts = settings.codexManagedAccounts.map((account) => {
       // WSL homes are read over UNC, which can block when the distro is stopped.
-      if (account.managedHomeRuntime === 'wsl' || parseWslUncPath(account.managedHomePath)) {
+      if (
+        account.apiProvider ||
+        account.managedHomeRuntime === 'wsl' ||
+        parseWslUncPath(account.managedHomePath)
+      ) {
         return account
       }
       let identity: ResolvedCodexIdentity

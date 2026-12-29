@@ -11,6 +11,9 @@ export const claudeAccountsApi = {
   list: () => ipcRenderer.invoke('claudeAccounts:list'),
   add: (args?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null; copyLink?: boolean }) =>
     ipcRenderer.invoke('claudeAccounts:add', args),
+  addApiAccount: (args) => ipcRenderer.invoke('claudeAccounts:addApiAccount', args),
+  updateApiAccount: (args) => ipcRenderer.invoke('claudeAccounts:updateApiAccount', args),
+  testApiAccount: (args) => ipcRenderer.invoke('claudeAccounts:testApiAccount', args),
   cancelPendingLogin: (): Promise<boolean> =>
     ipcRenderer.invoke('claudeAccounts:cancelPendingLogin'),
   reauthenticate: (args: { accountId: string; copyLink?: boolean }) =>

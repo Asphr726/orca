@@ -2,6 +2,7 @@ import {
   getManagedAccountDisplayName,
   type ManagedAccountDisplayNames
 } from '../../../shared/agent-accounts/managed-account-display-names'
+import { apiProviderSummary } from '#shared/agent-accounts/api-provider-account'
 import type {
   CodexManagedAccount,
   CodexRateLimitAccountsState,
@@ -75,6 +76,7 @@ export function toCodexManagedAccountSummary(
   return {
     id: account.id,
     email: account.email,
+    ...apiProviderSummary(account.apiProvider),
     ...(displayName ? { displayName } : {}),
     managedHomeRuntime: account.managedHomeRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,

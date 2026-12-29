@@ -82,6 +82,9 @@ export const API_PROVIDER_ACCOUNT_ERROR_MESSAGES: Record<ApiProviderAccountError
   'save-failed': 'The API provider account could not be saved.'
 }
 
+export const API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE =
+  'This account uses an API key and has no sign-in. Edit the account to change its key.'
+
 export class ApiProviderAccountError extends Error {
   constructor(readonly code: ApiProviderAccountErrorCode) {
     super(API_PROVIDER_ACCOUNT_ERROR_MESSAGES[code])

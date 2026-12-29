@@ -3,6 +3,19 @@ import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
 import { assertWslDistroAllowed } from '@orca/process-host/wsl-distro-allowlist'
 import type { WindowsHostInteractiveLoginSpawn } from '../providers/shell-launch/windows/windows-interactive-login-spawn'
 import type { CodexRateLimitAccountsState } from '../../shared/agent-accounts/managed-account-types'
+import type {
+  AddApiProviderAccountInput,
+  ApiProviderTestResult,
+  TestApiProviderAccountInput,
+  UpdateApiProviderAccountInput
+} from '#shared/agent-accounts/api-provider-account'
+import {
+  addApiProviderAccount,
+  testApiProviderAccount,
+  updateApiProviderAccount,
+  type ApiProviderAccountHost
+} from '../providers/accounts/api-provider/api-provider-account-operations'
+import { codexApiProviderAccountHost } from '../providers/accounts/api-provider/codex-api-provider-account-host'
 import type { CodexRateLimitResetResult } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CodexRuntimeHomeService } from './runtime-home-service'
@@ -77,10 +90,11 @@ export class CodexAccountService {
   private readonly resetCredits: CodexResetCreditCoordinator
   private readonly selection: CodexAccountSelection
   private readonly registration: CodexAccountRegistration
+  private readonly apiProviderHost: ApiProviderAccountHost
 
   constructor(
     private readonly store: Store,
-    rateLimits: RateLimitService,
+    private readonly rateLimits: RateLimitService,
     private readonly runtimeHome: CodexRuntimeHomeService,
     lifecycle: CodexAccountServiceLifecycle = {}
   ) {
@@ -133,6 +147,13 @@ export class CodexAccountService {
       login: (managedHomePath) => this.runCodexLogin(managedHomePath),
       onAccountReauthenticated: lifecycle.onAccountReauthenticated
     })
+    this.apiProviderHost = codexApiProviderAccountHost({
+      store,
+      selection: this.selection,
+      configMirror: this.configMirror,
+      managedHomePaths: this.managedHomePaths,
+      managedHomes: this.managedHomes
+    })
     // Host homes finish within this tick; a WSL home's check runs in the distro, off the main thread.
     void this.configMirror.safeSyncToManagedHomes()
   }
@@ -153,6 +174,28 @@ export class CodexAccountService {
     return this.serializeMutation(() =>
       this.signIn.watch(way, target ?? {}, this.registration.add(target, login))
     )
+  }
+
+  /** Saved but not selected: every use of the account may cost money. */
+  addApiAccount(input: AddApiProviderAccountInput): Promise<CodexRateLimitAccountsState> {
+    this.supersedePendingLogin()
+    return this.serializeMutation(async () => {
+      await addApiProviderAccount(this.apiProviderHost, input)
+      return this.selection.snapshot()
+    })
+  }
+
+  updateApiAccount(input: UpdateApiProviderAccountInput): Promise<CodexRateLimitAccountsState> {
+    this.supersedePendingLogin()
+    return this.serializeMutation(async () => {
+      await updateApiProviderAccount(this.apiProviderHost, input)
+      this.rateLimits.evictInactiveCodexCache(input.accountId)
+      return this.selection.snapshot()
+    })
+  }
+
+  testApiAccount(input: TestApiProviderAccountInput): Promise<ApiProviderTestResult> {
+    return testApiProviderAccount(this.apiProviderHost, input)
   }
 
   /** Adds a host account, or re-authenticates `accountId`, through a device code opened on another device. */

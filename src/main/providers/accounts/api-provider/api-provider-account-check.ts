@@ -5,7 +5,10 @@ import {
 import { apiProviderHomeOf, type ApiProviderAccountRecord } from './api-provider-home-marker'
 import { apiProviderKeyStore } from './api-provider-key-store'
 import { claudeApiProviderHomeMatches } from './claude-api-provider-home'
-import { codexApiProviderHomeMatches } from './codex-api-provider-home'
+import {
+  codexApiProviderHomeMatches,
+  restoreCodexApiProviderConfig
+} from './codex-api-provider-home'
 
 /** The home's files name exactly this account's address, model and key. Never throws. */
 export function apiProviderHomeMatches(
@@ -33,6 +36,9 @@ export async function assertApiProviderAccountReady(
   }
   if (!apiProviderKeyStore().supported()) {
     throw new ApiProviderAccountError('host-unsupported')
+  }
+  if (agent === 'codex') {
+    restoreCodexApiProviderConfig(home, account)
   }
   const { keyAccount } = apiProviderHomeOf(agent, account)
   const ready =

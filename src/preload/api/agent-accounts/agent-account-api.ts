@@ -4,6 +4,13 @@ import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
 } from '../../../shared/agent-accounts/managed-account-types'
+import type {
+  AddApiProviderAccountInput,
+  ApiProviderAccountResult,
+  ApiProviderTestResult,
+  TestApiProviderAccountInput,
+  UpdateApiProviderAccountInput
+} from '../../../shared/agent-accounts/api-provider-account'
 import type { ClaudeHostSelectionChange } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
 import type { AntigravityAccountSelectionChange } from '../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { CodexConfigSyncStatus } from '../../../shared/agent-accounts/codex/codex-config-sync-types'
@@ -16,6 +23,15 @@ import type { ZcodePlanCredentialsStatus } from '../../../shared/agent-accounts/
 import type { MiniMaxCredentialsStatus } from '../../../shared/agent-accounts/usage-credentials/minimax-credentials-status'
 import type { DeepSeekCredentialsStatus } from '../../../shared/agent-accounts/usage-credentials/deepseek-credentials-status'
 
+/** On the computer running Orca only: a key is never sent to or from another client. */
+type ApiProviderAccountCalls<State> = {
+  add: (args: AddApiProviderAccountInput) => Promise<ApiProviderAccountResult<State>>
+  update: (args: UpdateApiProviderAccountInput) => Promise<ApiProviderAccountResult<State>>
+  test: (
+    args: TestApiProviderAccountInput
+  ) => Promise<ApiProviderAccountResult<ApiProviderTestResult>>
+}
+
 export type CodexAccountsApi = {
   list: () => Promise<CodexRateLimitAccountsState>
   add: (args?: {
@@ -23,6 +39,10 @@ export type CodexAccountsApi = {
     runtime?: 'host' | 'wsl'
     wslDistro?: string | null
   }) => Promise<CodexRateLimitAccountsState>
+  /** Neither adding nor editing selects the account. */
+  addApiAccount: ApiProviderAccountCalls<CodexRateLimitAccountsState>['add']
+  updateApiAccount: ApiProviderAccountCalls<CodexRateLimitAccountsState>['update']
+  testApiAccount: ApiProviderAccountCalls<CodexRateLimitAccountsState>['test']
   cancelPendingLogin: () => Promise<boolean>
   getPendingLoginUrl: () => Promise<string | null>
   onPendingLoginUrlChanged: (callback: (url: string | null) => void) => () => void
@@ -63,6 +83,10 @@ export type ClaudeAccountsApi = {
     /** Copy the sign-in link instead of opening the default browser. */
     copyLink?: boolean
   }) => Promise<ClaudeRateLimitAccountsState>
+  /** Neither adding nor editing selects the account. */
+  addApiAccount: ApiProviderAccountCalls<ClaudeRateLimitAccountsState>['add']
+  updateApiAccount: ApiProviderAccountCalls<ClaudeRateLimitAccountsState>['update']
+  testApiAccount: ApiProviderAccountCalls<ClaudeRateLimitAccountsState>['test']
   cancelPendingLogin: () => Promise<boolean>
   reauthenticate: (args: {
     accountId: string

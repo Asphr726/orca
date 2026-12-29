@@ -7,6 +7,7 @@ import {
 } from '#shared/agent-accounts/api-provider-account'
 import { API_PROVIDER_ACCOUNT_FILE } from '#shared/agent-accounts/claude/claude-api-provider-files'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
+import { parseWslUncPath } from '#shared/file-access/wsl-paths'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
 
@@ -15,6 +16,9 @@ export const API_PROVIDER_KEYCHAIN_SERVICE = 'Orca API Provider'
 export function apiProviderKeyAccount(accountId: string, keyRevision: string): string {
   return `${accountId}.${keyRevision}`
 }
+
+export const API_PROVIDER_USAGE_MESSAGE =
+  'Billed by the API provider, which reports no usage limits.'
 
 /** In the home for config-sync workers, which know only home paths. The account record outranks it. */
 export type ApiProviderHome = {
@@ -50,7 +54,7 @@ export function apiProviderHomeOf(
   }
 }
 
-function isApiProviderHome(value: unknown): value is ApiProviderHome {
+function isMarker(value: unknown): value is ApiProviderHome {
   return (
     isPlainRecord(value) &&
     value.version === 1 &&
@@ -74,7 +78,7 @@ export function readApiProviderHome(home: string): ApiProviderHome | null {
   }
   try {
     const value: unknown = JSON.parse(text)
-    if (isApiProviderHome(value)) {
+    if (isMarker(value)) {
       return value
     }
   } catch {}
@@ -87,4 +91,16 @@ export function writeApiProviderHome(home: string, marker: ApiProviderHome): voi
     `${JSON.stringify(marker, null, 2)}\n`,
     { mode: 0o600 }
   )
+}
+
+/** For reads that must not throw: an unreadable marker still means the home is not an ordinary one. */
+export function isApiProviderHome(home: string | null | undefined): boolean {
+  if (!home || parseWslUncPath(home)) {
+    return false
+  }
+  try {
+    return readApiProviderHome(home) !== null
+  } catch {
+    return true
+  }
 }

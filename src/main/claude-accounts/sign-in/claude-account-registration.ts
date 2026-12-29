@@ -6,6 +6,7 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest
 } from '../../../shared/agent-accounts/managed-account-types'
+import { API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE } from '#shared/agent-accounts/api-provider-account'
 import { claudeStateFileAsync, readClaudeFolderLoginAsync } from './claude-account-folder'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { HostCopyError } from '#shared/host-copy/host-copy-error'
@@ -91,6 +92,9 @@ export class ClaudeAccountRegistration {
 
   private async prepare(request: ClaudeSignInRequest) {
     const saved = request.accountId ? this.deps.selection.requireAccount(request.accountId) : null
+    if (saved?.apiProvider) {
+      throw signInError(API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE, 'refused')
+    }
     const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(request)
     const accountId = saved?.id ?? randomUUID()
     const real = await this.deps.runtimeAuth.prepareAccountFolder(accountId, target)

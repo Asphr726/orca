@@ -1,4 +1,10 @@
 import { ipcMain } from 'electron'
+import type {
+  AddApiProviderAccountInput,
+  TestApiProviderAccountInput,
+  UpdateApiProviderAccountInput
+} from '#shared/agent-accounts/api-provider-account'
+import { apiProviderAccountResult } from '../../providers/accounts/api-provider/api-provider-account-operations'
 import type { CodexAccountService } from '../../codex-accounts/service'
 import type { CodexAccountAddTarget } from '../../codex-accounts/account-management/codex-account-service-types'
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
@@ -50,6 +56,15 @@ export function registerCodexAccountHandlers(
   ipc.handle('codexAccounts:list', () => codexAccounts.listAccounts())
   ipc.handle('codexAccounts:add', (_event, args?: CodexAccountAddTarget) =>
     codexAccounts.addAccount(args)
+  )
+  ipc.handle('codexAccounts:addApiAccount', (_event, args: AddApiProviderAccountInput) =>
+    apiProviderAccountResult(() => codexAccounts.addApiAccount(args))
+  )
+  ipc.handle('codexAccounts:updateApiAccount', (_event, args: UpdateApiProviderAccountInput) =>
+    apiProviderAccountResult(() => codexAccounts.updateApiAccount(args))
+  )
+  ipc.handle('codexAccounts:testApiAccount', (_event, args: TestApiProviderAccountInput) =>
+    apiProviderAccountResult(() => codexAccounts.testApiAccount(args))
   )
   ipc.handle('codexAccounts:cancelPendingLogin', () => codexAccounts.cancelPendingLogin())
   ipc.handle('codexAccounts:pendingLoginUrl', () => codexAccounts.getPendingLoginUrl())

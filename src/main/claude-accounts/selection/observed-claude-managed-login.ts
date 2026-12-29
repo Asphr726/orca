@@ -6,6 +6,7 @@ import {
   getManagedAccountDisplayName,
   type ManagedAccountDisplayNames
 } from '../../../shared/agent-accounts/managed-account-display-names'
+import { apiProviderSummary } from '#shared/agent-accounts/api-provider-account'
 import { claudeAccountIdentityKey } from '../../../shared/claude-account-identity'
 import { isSameClaudeLogin, type ClaudeFolderLogin } from '../sign-in/claude-account-folder'
 
@@ -84,6 +85,7 @@ export function savedClaudeManagedAccountSummary(
   return {
     id: account.id,
     email: account.email,
+    ...apiProviderSummary(account.apiProvider),
     ...(displayName ? { displayName } : {}),
     managedAuthRuntime: account.managedAuthRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,

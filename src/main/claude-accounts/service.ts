@@ -4,6 +4,19 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest
 } from '../../shared/agent-accounts/managed-account-types'
+import type {
+  AddApiProviderAccountInput,
+  ApiProviderTestResult,
+  TestApiProviderAccountInput,
+  UpdateApiProviderAccountInput
+} from '#shared/agent-accounts/api-provider-account'
+import {
+  addApiProviderAccount,
+  testApiProviderAccount,
+  updateApiProviderAccount,
+  type ApiProviderAccountHost
+} from '../providers/accounts/api-provider/api-provider-account-operations'
+import { claudeApiProviderAccountHost } from '../providers/accounts/api-provider/claude-api-provider-account-host'
 import { ClaudeAccountRegistration } from './sign-in/claude-account-registration'
 import { claudeStateFileAsync, readClaudeFolderLoginAsync } from './sign-in/claude-account-folder'
 import { withClaudeSystemDefaultSignInStatus } from './selection/claude-system-default-sign-in'
@@ -60,6 +73,7 @@ export class ClaudeAccountService {
   private readonly supersedePendingLogin = this.signIn.supersede
   private readonly selection: ClaudeAccountSelection
   private readonly registration: ClaudeAccountRegistration
+  private readonly apiProviderHost: ApiProviderAccountHost
 
   constructor(
     private readonly store: ClaudeAccountServiceStore,
@@ -79,6 +93,11 @@ export class ClaudeAccountService {
     this.registration = new ClaudeAccountRegistration({
       store,
       rateLimits,
+      runtimeAuth,
+      selection: this.selection
+    })
+    this.apiProviderHost = claudeApiProviderAccountHost({
+      store,
       runtimeAuth,
       selection: this.selection
     })
@@ -111,7 +130,7 @@ export class ClaudeAccountService {
     // Warm the cache, but recheck managed logins before selection can persist metadata.
     await Promise.allSettled([
       ...accounts
-        .filter((account) => account.managedAuthRuntime !== 'wsl')
+        .filter((account) => account.managedAuthRuntime !== 'wsl' && !account.apiProvider)
         .map(async ({ id }) => {
           const file = await claudeStateFileAsync(router.accountHome(id), router.userHome)
           return readClaudeFolderLoginAsync(file)
@@ -119,6 +138,28 @@ export class ClaudeAccountService {
       router.systemDefaultLoginAsync()
     ])
     return this.withSystemDefaultSignInStatus(this.selection.list())
+  }
+
+  /** Saved but not selected: every use of the account may cost money. */
+  addApiAccount(input: AddApiProviderAccountInput): Promise<ClaudeRateLimitAccountsState> {
+    this.supersedePendingLogin()
+    return this.mutateAccounts(async () => {
+      await addApiProviderAccount(this.apiProviderHost, input)
+      return this.selection.list()
+    })
+  }
+
+  updateApiAccount(input: UpdateApiProviderAccountInput): Promise<ClaudeRateLimitAccountsState> {
+    this.supersedePendingLogin()
+    return this.mutateAccounts(async () => {
+      await updateApiProviderAccount(this.apiProviderHost, input)
+      this.rateLimits.evictInactiveClaudeCache(input.accountId)
+      return this.selection.list()
+    })
+  }
+
+  testApiAccount(input: TestApiProviderAccountInput): Promise<ApiProviderTestResult> {
+    return testApiProviderAccount(this.apiProviderHost, input)
   }
 
   readonly withSystemDefaultSignInStatus = (

@@ -2,6 +2,7 @@ import { savedCodexUser } from './saved-codex-user'
 import { hasChatGptCredential, isNonEmptyString } from './codex-credential-fields'
 import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { type CodexAuthIdentity, readCodexAuthIdentity } from './codex-auth-identity'
+import { isApiProviderHome } from '../../providers/accounts/api-provider/api-provider-home-marker'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -59,6 +60,8 @@ export function isCodexHomeAuthReadyForLaunch(args: {
     args.target.runtime !== 'host' ||
     !args.codexHomePath ||
     !isManagedHostCodexHome(args.codexHomePath, args.settings) ||
+    // Its key is in the Keychain, and the launch already checked it.
+    isApiProviderHome(args.codexHomePath) ||
     hasStoredCodexCredential(join(args.codexHomePath, 'auth.json'))
   )
 }

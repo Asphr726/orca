@@ -47,6 +47,7 @@ import {
   isSameClaudeLogin,
   type ClaudeFolderLogin
 } from '../../sign-in/claude-account-folder'
+import { assertApiProviderAccountReady } from '../../../providers/accounts/api-provider/api-provider-account-check'
 import { resolveLoginShellEnvironment } from '../../../shell-environment/login-shell-environment'
 
 export type ClaudeProfileRouterSettings = Pick<
@@ -234,11 +235,13 @@ export class ClaudeProfileRouter {
     return this.preparation()
   }
 
-  private prepareManagedLaunch(profile: ClaudeProfileDescriptor, explicit = false) {
+  private async prepareManagedLaunch(profile: ClaudeProfileDescriptor, explicit = false) {
     const setup = this.setup.setUp(profile)
     const check = this.checkAddress(profile.accountId)
     const wait = explicit ? null : this.args.refreshWaitMs
-    return profileLifecycle.prepareClaudeProfileForLaunch(profile, setup, check, wait)
+    await profileLifecycle.prepareClaudeProfileForLaunch(profile, setup, check, wait)
+    const { accountId, home } = profile
+    await assertApiProviderAccountReady('claude', home, this.savedAccount(accountId))
   }
 
   accountHome(accountId: string): string {
