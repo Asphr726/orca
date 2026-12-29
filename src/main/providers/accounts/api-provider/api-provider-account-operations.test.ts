@@ -8,12 +8,16 @@ import { apiProviderHomeMatches, assertApiProviderAccountReady } from './api-pro
 import {
   addApiProviderAccount,
   apiProviderAccountResult,
+  removeApiProviderKeyOf,
   testApiProviderAccount,
   updateApiProviderAccount,
   type ApiProviderAccountHost,
   type SavedApiProviderAccount
 } from './api-provider-account-operations'
-import { apiProviderHomeRevision } from '#shared/agent-accounts/api-provider-home'
+import {
+  apiProviderHomeRevision,
+  isApiProviderRevisionOutdated
+} from '#shared/agent-accounts/api-provider-home'
 import { installApiProviderKeyStore } from './api-provider-key-store'
 import { writeClaudeApiProviderHome } from './claude-api-provider-home'
 import { writeCodexApiProviderHome } from './codex-api-provider-home'
@@ -124,7 +128,7 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     await expect(
       updateApiProviderAccount(host, { ...edit, baseUrl: 'https://relay.example:8443/v1' })
     ).rejects.toMatchObject({ code: 'key-required' })
-    expect(apiProviderHomeMatches(agent, join(root, account.id), account)).toBe(true)
+    expect(await apiProviderHomeMatches(agent, join(root, account.id), account)).toBe(true)
 
     // Agents reuse a key they already read while the command that reads it is unchanged.
     await updateApiProviderAccount(host, { ...edit, baseUrl: 'https://relay.example/v2/v1' })
@@ -148,11 +152,15 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     const account = await addFirst(host)
     const home = join(root, account.id)
     const edit = { ...FIRST, accountId: account.id, apiKey: undefined }
-    const launched = apiProviderHomeRevision(home)
+    const launched = String(await apiProviderHomeRevision(home))
     expect(await updateApiProviderAccount(host, { ...edit, name: 'Renamed' })).toBe(false)
-    expect(apiProviderHomeRevision(home)).toBe(launched)
+    expect(isApiProviderRevisionOutdated(launched)).toBe(false)
     expect(await updateApiProviderAccount(host, { ...edit, apiKey: 'fake-2' })).toBe(true)
-    expect(apiProviderHomeRevision(home)).not.toBe(launched)
+    expect(isApiProviderRevisionOutdated(launched)).toBe(true)
+    const relaunched = String(await apiProviderHomeRevision(home))
+    expect(isApiProviderRevisionOutdated(relaunched)).toBe(false)
+    await removeApiProviderKeyOf(saved.get(account.id))
+    expect(isApiProviderRevisionOutdated(relaunched)).toBe(true)
   })
 
   it('refuses to start once its key is gone', async () => {
