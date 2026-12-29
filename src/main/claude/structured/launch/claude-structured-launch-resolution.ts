@@ -245,7 +245,7 @@ export function claudeStructuredLaunchPart(
       bound ??
       (await prepareClaudeLaunchAccount(router, baseEnv, accountHome.path, followDesktopSelection))
     const launchHome = accountRecipe.home
-    const apiProviderRevision = apiProviderHomeRevision(launchHome)
+    const apiProviderRevision = await apiProviderHomeRevision(launchHome)
     // Read the config of the account directory the spawn pins, as session acquisition does.
     const launchEnv = { ...baseEnv, ...claudeConfigDirEnvPatch(launchHome, { env: baseEnv }) }
     const chromeArgs = await claudeInChromeDefaultArgs(launchEnv, [...prefixArgs, ...launchArgs])
@@ -278,7 +278,7 @@ export function claudeStructuredLaunchPart(
         account: accountRecipe.route === 'managed' ? 'managed' : 'system',
         accountRecipe,
         ...(apiProviderRevision ? { apiProviderRevision } : {}),
-        ...apiProviderChatLaunch(record, launchHome),
+        ...(await apiProviderChatLaunch(record, launchHome)),
         options: {
           ...CLAUDE_STRUCTURED_BASE_OPTIONS,
           ...permission,

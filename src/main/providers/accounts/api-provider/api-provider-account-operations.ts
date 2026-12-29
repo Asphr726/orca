@@ -18,6 +18,7 @@ import {
 import { apiProviderHomeMatches } from './api-provider-account-check'
 import {
   apiProviderKeyAccount,
+  noteApiProviderAccountEdit,
   type ApiProviderAccountRecord
 } from '#shared/agent-accounts/api-provider-home'
 import {
@@ -71,7 +72,7 @@ async function writeCheckedHome(
   account: SavedApiProviderAccount
 ): Promise<void> {
   await host.writeHome(home, account)
-  if (!apiProviderHomeMatches(host.agent, home, account)) {
+  if (!(await apiProviderHomeMatches(host.agent, home, account))) {
     throw new ApiProviderAccountError('save-failed')
   }
 }
@@ -230,6 +231,7 @@ export async function removeApiProviderKeyOf(
   account: ApiProviderAccountRecord | undefined
 ): Promise<void> {
   if (account?.apiProvider) {
+    noteApiProviderAccountEdit(account.id, null)
     await forgetApiProviderKey(apiProviderKeyAccount(account.id, account.apiProvider.keyRevision))
   }
 }

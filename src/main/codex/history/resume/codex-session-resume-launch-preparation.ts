@@ -157,12 +157,12 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
       resolveVerifiedResumeHome: async (sessionSource) => {
         const apiThread = await runsOnApi(sessionSource.transcriptPath)
         // Another provider bills the thread there, and it needs a copy to continue.
-        const changesProvider = (home: string): boolean =>
-          isApiProviderHome(home) !== apiThread ||
+        const changesProvider = async (home: string): Promise<boolean> =>
+          (await isApiProviderHome(home)) !== apiThread ||
           (apiThread &&
             normalizeRuntimePathForComparison(home) !==
               normalizeRuntimePathForComparison(sessionSource.homePath))
-        let staysOnOwner = !accountChosen && changesProvider(targetHome)
+        let staysOnOwner = !accountChosen && (await changesProvider(targetHome))
         if (staysOnOwner) {
           effectiveUseSelectedAccount = false
         }
@@ -241,7 +241,7 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
             now
           })
           ;({ selectedAccountCodexHome, targetHome } = resolved)
-          staysOnOwner = !accountChosen && changesProvider(targetHome)
+          staysOnOwner = !accountChosen && (await changesProvider(targetHome))
           if (staysOnOwner) {
             effectiveUseSelectedAccount = false
           } else {
@@ -303,7 +303,7 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
           : migrated.useRealCodexHome
             ? systemHomePath
             : sessionSource.homePath
-        if (staysOnOwner && isApiProviderHome(resumeHome) !== apiThread) {
+        if (staysOnOwner && (await isApiProviderHome(resumeHome)) !== apiThread) {
           if (apiThread) {
             throw new ApiProviderRefusalError('thread-account-gone')
           }
@@ -315,7 +315,7 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
             systemCodexHomePath: systemHomePath
           })
         }
-        forkConversation = !staysOnOwner && changesProvider(resumeHome)
+        forkConversation = !staysOnOwner && (await changesProvider(resumeHome))
         if (!effectiveUseSelectedAccount && automaticSwitching && !staysOnOwner) {
           if (isHomeBlocked(resumeHome)) {
             throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)

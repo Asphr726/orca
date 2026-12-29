@@ -35,7 +35,7 @@ export function codexApiProviderAccountHost(deps: {
       deps.store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true }),
     writeHome: async (home, account) => {
       // Before the sync, which would otherwise treat this as an ordinary account's home.
-      writeCodexApiProviderHome(home, account)
+      await writeCodexApiProviderHome(home, account)
       await deps.configMirror.safeSyncIntoManagedHome(home, undefined, account.id)
     },
     commit: ({ id, email, apiProvider }, home) => {

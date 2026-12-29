@@ -1,4 +1,4 @@
-import { withClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
+import { prepareClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import type { GenerationArgument } from '../../../shared/source-control/ai/generation/generation-argument'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'
@@ -8,8 +8,10 @@ import {
   withCodexHomeProcessLock
 } from '../../codex-cli/codex-home-process-lock'
 import {
+  CANCELED_GENERATION_RESULT,
   clearLocalGenerationCancelToken,
   localGenerationLaneKey,
+  runCancelableLocalGeneration,
   setLocalGenerationCancelToken
 } from './source-control-generation-lanes'
 import { mayStartLastingProcess } from './lasting-agent-process'
@@ -21,9 +23,17 @@ import type {
   InternalTextGenerationResult,
   LocalGenerationTarget,
   LocalProcessExecution,
+  LocalSourceControlPlanInput,
   SpawnSourceControlAgent,
   TextGenerationOperation
 } from '../source-control-text-generation-types'
+
+const withoutProcess = (
+  result: InternalTextGenerationResult
+): LocalProcessExecution<InternalTextGenerationResult> => ({
+  result: Promise.resolve(result),
+  processClosed: Promise.resolve()
+})
 
 export function runLocalPlanForAgent(input: {
   agentId: string
@@ -50,15 +60,14 @@ export function runLocalPlanForAgent(input: {
     )
   }
   const totalTimeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
-  const launch = (plan: CommitMessagePlan<GenerationArgument>, timeoutMs?: number) =>
+  const launch = (
+    plan: CommitMessagePlan<GenerationArgument>,
+    timeoutMs?: number,
+    finishArgs?: LocalSourceControlPlanInput['finishArgs']
+  ) =>
     runLocalSourceControlPlan({
       plan,
-      ...(input.agentId === 'claude' && !wslDistro
-        ? {
-            finishArgs: (args) =>
-              withClaudeApiProviderSettings(args, target.env?.CLAUDE_CONFIG_DIR, input.target.cwd)
-          }
-        : {}),
+      ...(finishArgs ? { finishArgs } : {}),
       cwd: input.target.cwd,
       env: wslDistro ? input.target.env : target.env,
       operation: input.operation,
@@ -120,22 +129,45 @@ export function runLocalPlanForAgent(input: {
     })()
     return { result: result.promise, processClosed }
   }
+  const startClaude = async (): Promise<LocalProcessExecution<InternalTextGenerationResult>> => {
+    const startedAt = Date.now()
+    try {
+      const routed = await runCancelableLocalGeneration(
+        input.operation,
+        input.target.cwd,
+        () =>
+          prepareClaudeApiProviderSettings(
+            input.plan.args,
+            target.env?.CLAUDE_CONFIG_DIR,
+            input.target.cwd
+          ),
+        input.target.laneId,
+        totalTimeoutMs
+      )
+      if (typeof routed !== 'function') {
+        return withoutProcess(routed)
+      }
+      return input.shouldExecute?.() === false
+        ? withoutProcess(CANCELED_GENERATION_RESULT)
+        : launch(input.plan, Math.max(1, totalTimeoutMs - (Date.now() - startedAt)), routed)
+    } catch (error) {
+      console.error('[commit-message] Failed to prepare local generator:', error)
+      return withoutProcess({
+        success: false,
+        ...textGenerationFailure('agentCouldNotStart', { label: input.plan.label })
+      })
+    }
+  }
   const start = ():
     | LocalProcessExecution<InternalTextGenerationResult>
     | Promise<LocalProcessExecution<InternalTextGenerationResult>> => {
     if (needsPolicy) {
       return prepare()
     }
-    return input.shouldExecute?.() === false
-      ? {
-          result: Promise.resolve({
-            success: false,
-            error: 'Generation canceled.',
-            canceled: true
-          }),
-          processClosed: Promise.resolve()
-        }
-      : launch(input.plan)
+    if (input.shouldExecute?.() === false) {
+      return withoutProcess(CANCELED_GENERATION_RESULT)
+    }
+    return input.agentId === 'claude' && !wslDistro ? startClaude() : launch(input.plan)
   }
   if (input.agentId !== 'codex') {
     const execution = start()

@@ -123,7 +123,11 @@ export async function runClaudeListing(
       strictMcp && request.strictMcpInput
         ? await request.strictMcpInput(env, discoveryArgs, login)
         : ''
-    const args = buildClaudeModelListArgs(strictMcp, discoveryArgs)
+    const args = await withClaudeApiProviderSettings(
+      [...buildClaudeModelListArgs(strictMcp, discoveryArgs), ...discoveryArgs],
+      env.CLAUDE_CONFIG_DIR,
+      request.cwd
+    )
     request.signal?.throwIfAborted()
     if (request.isCurrent && !request.isCurrent()) {
       throw new Error('Listing context retired')
@@ -131,14 +135,7 @@ export async function runClaudeListing(
     return (deps.runListing ?? runAgentModelCatalogListing)(
       {
         command,
-        args: [
-          ...prefixArgs,
-          ...withClaudeApiProviderSettings(
-            [...args, ...discoveryArgs],
-            env.CLAUDE_CONFIG_DIR,
-            request.cwd
-          )
-        ],
+        args: [...prefixArgs, ...args],
         stdin: request.stdin + extra,
         ...(request.cwd ? { cwd: request.cwd } : {})
       },
@@ -269,7 +266,12 @@ export function createClaudeModelCatalogProbe(
         )
         const outcome = await runClaudeBackgroundAttempts({
           agentId: 'claude',
-          run: (strictMcp) => {
+          run: async (strictMcp) => {
+            const args = await withClaudeApiProviderSettings(
+              argsFor(strictMcp, settingSources),
+              configDir,
+              listIn
+            )
             assertStructuredAgentResolutionCurrent(runOperation)
             signal?.throwIfAborted()
             const requests = [
@@ -283,14 +285,7 @@ export function createClaudeModelCatalogProbe(
             return (deps.runListing ?? runAgentModelCatalogListing)(
               {
                 command,
-                args: [
-                  ...prefixArgs,
-                  ...withClaudeApiProviderSettings(
-                    argsFor(strictMcp, settingSources),
-                    configDir,
-                    listIn
-                  )
-                ],
+                args: [...prefixArgs, ...args],
                 ...(listIn ? { cwd: listIn } : {}),
                 stdin: `${CLAUDE_MODEL_LIST_STDIN}${JSON.stringify({ type: 'control_request', request_id: 'orca-model-settings', request: { subtype: 'get_settings' } })}\n${JSON.stringify({ type: 'control_request', request_id: 'orca-signin-discovery', request: { subtype: 'initialize' } })}\n`
               },

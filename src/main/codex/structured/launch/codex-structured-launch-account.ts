@@ -179,7 +179,7 @@ export async function codexReplayAccount(launch: ReplayLaunch): Promise<AgentSes
   const files = [
     ...new Set([
       // An API account has no login file; its marker names the key and address instead.
-      join(path, isApiProviderHome(path) ? API_PROVIDER_ACCOUNT_FILE : 'auth.json'),
+      join(path, (await isApiProviderHome(path)) ? API_PROVIDER_ACCOUNT_FILE : 'auth.json'),
       ...[path, system].flatMap((home) =>
         ['config.toml', 'hooks.json'].map((leaf) => join(home, leaf))
       )

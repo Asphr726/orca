@@ -447,7 +447,10 @@ it('moves onto a paid API account only with its own opt-in and after every subsc
       apiProvider: { baseUrl: 'https://relay.example/v1', model: 'm-1', keyRevision: 'r1' }
     }
     mkdirSync(paid.managedHomePath, { recursive: true })
-    writeCodexApiProviderHome(paid.managedHomePath, { ...paid, apiProvider: paid.apiProvider! })
+    await writeCodexApiProviderHome(paid.managedHomePath, {
+      ...paid,
+      apiProvider: paid.apiProvider!
+    })
     const run = async (from: 'a' | 'p', over: Partial<typeof base>) => {
       const home = (from === 'a' ? accounts[0] : paid).managedHomePath
       let settings = {

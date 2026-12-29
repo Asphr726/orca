@@ -9,9 +9,9 @@ import {
 } from '../../../codex/configuration/toml/config-toml-line-scan'
 import { isDeepStrictEqual } from 'node:util'
 import { isPlainRecord } from '#shared/validation/plain-record'
+import { ApiProviderAccountError } from '#shared/agent-accounts/api-provider-account'
 import {
   API_PROVIDER_KEYCHAIN_SERVICE,
-  readApiProviderHome,
   type ApiProviderHome
 } from '#shared/agent-accounts/api-provider-home'
 
@@ -23,12 +23,17 @@ const ACCOUNT_ROOT_KEY =
   /^\s*(["']?)(?:model|model_provider|profile|review_model|service_tier|openai_base_url)\1\s*=/
 const PROVIDERS_ROOT_KEY = /^\s*(["']?)model_providers\1\s*[.=]/
 
-/** An unreadable marker throws, so such a home is never treated as an ordinary one. */
-export function isCodexApiProviderHome(home: string, config: string | null): boolean {
-  // The provider id alone still proves it when the marker is gone.
+const OWN_PROVIDER_TABLE = new RegExp(
+  `^\\s*\\[\\s*(["']?)model_providers\\1\\s*\\.\\s*(["']?)${CODEX_API_PROVIDER_ID}\\2\\s*[.\\]]`,
+  'm'
+)
+
+/** Either trace counts, so a half-edited home is never treated as an ordinary one. */
+export function holdsCodexApiProvider(config: string | null): boolean {
   return (
-    readApiProviderHome(home) !== null ||
-    (config !== null && readCodexTopLevelModelProvider(config) === CODEX_API_PROVIDER_ID)
+    config !== null &&
+    (readCodexTopLevelModelProvider(config) === CODEX_API_PROVIDER_ID ||
+      OWN_PROVIDER_TABLE.test(config))
   )
 }
 
@@ -74,12 +79,34 @@ function withoutProviderSettings(config: string): string[] {
   return kept
 }
 
-/** `config` for this home; unchanged when the home is no API provider account's. */
-export function applyCodexApiProviderConfig(config: string, home: string): string {
-  const account = readApiProviderHome(home)
-  if (!account) {
-    return config
-  }
+function savedApiProvider(config: string): ApiProviderHome {
+  try {
+    const { model, model_providers: providers } = parseToml(config)
+    const saved = isPlainRecord(providers) ? providers[CODEX_API_PROVIDER_ID] : undefined
+    const args = isPlainRecord(saved) && isPlainRecord(saved.auth) ? saved.auth.args : undefined
+    const keyAccount: unknown = Array.isArray(args) ? args[4] : undefined
+    if (
+      isPlainRecord(saved) &&
+      typeof saved.name === 'string' &&
+      typeof saved.base_url === 'string' &&
+      typeof model === 'string' &&
+      typeof keyAccount === 'string'
+    ) {
+      const { name, base_url: baseUrl } = saved
+      return { version: 1, agent: 'codex', name, baseUrl, model, keyAccount }
+    }
+  } catch {}
+  throw new ApiProviderAccountError('account-broken')
+}
+
+/** A sync only carries the account's provider forward; each launch checks it against the account. */
+export function carryCodexApiProviderConfig(config: string, previousConfig: string): string {
+  return readCodexTopLevelModelProvider(previousConfig) === CODEX_API_PROVIDER_ID
+    ? applyCodexApiProviderConfig(config, savedApiProvider(previousConfig))
+    : config
+}
+
+export function applyCodexApiProviderConfig(config: string, account: ApiProviderHome): string {
   const newline = config.includes('\r\n') ? '\r\n' : '\n'
   const { auth, ...provider } = codexApiProviderTable(account)
   const table = (values: unknown): string[] =>

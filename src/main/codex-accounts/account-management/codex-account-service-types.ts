@@ -77,10 +77,7 @@ export function toCodexManagedAccountSummary(
   return {
     id: account.id,
     email: account.email,
-    ...apiProviderSummary(
-      account.apiProvider,
-      isApiProviderAccountBroken('codex', account.managedHomePath, account)
-    ),
+    ...apiProviderSummary(account.apiProvider, isApiProviderAccountBroken('codex', account)),
     ...(displayName ? { displayName } : {}),
     managedHomeRuntime: account.managedHomeRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,

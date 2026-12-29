@@ -51,10 +51,10 @@ export function commandBackslashMode(
 }
 
 /** Orca's default Codex model is OpenAI's; Claude's aliases already follow the account. */
-function codexApiAccountModel(
+async function codexApiAccountModel(
   params: GenerateParams,
   target: CommitMessageGenerationTarget
-): string | undefined {
+): Promise<string | undefined> {
   if (
     params.agentId !== 'codex' ||
     !params.usesOrcaDefaultModel ||
@@ -64,7 +64,7 @@ function codexApiAccountModel(
   ) {
     return undefined
   }
-  return readApiProviderHome(target.env.CODEX_HOME)?.model
+  return (await readApiProviderHome(target.env.CODEX_HOME))?.model
 }
 
 export async function runGenerationRequest(input: {
@@ -78,7 +78,7 @@ export async function runGenerationRequest(input: {
 }): Promise<InternalTextGenerationResult> {
   let accountModel: string | undefined
   try {
-    accountModel = codexApiAccountModel(input.params, input.target)
+    accountModel = await codexApiAccountModel(input.params, input.target)
   } catch {
     return { success: false, ...textGenerationFailure('agentCouldNotStart', { label: 'Codex' }) }
   }

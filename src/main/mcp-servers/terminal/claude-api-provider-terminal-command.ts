@@ -88,14 +88,16 @@ export async function withClaudeAccountModel(
     !parsed ||
     !home ||
     normalizeRuntimePathForComparison(last) === normalizeRuntimePathForComparison(home) ||
-    !(isApiProviderHome(home) || isApiProviderHome(last))
+    !((await isApiProviderHome(home)) || (await isApiProviderHome(last)))
   ) {
     return command
   }
   const own = parsed.optionsLike(MODEL_ARG)
-  return MODEL_ALIAS.test(own.at(-1)?.value ?? '')
-    ? command
-    : parsed.replaceOptions(own, ['--model', readApiProviderHome(home)?.model ?? 'default'])
+  if (MODEL_ALIAS.test(own.at(-1)?.value ?? '')) {
+    return command
+  }
+  const account = await readApiProviderHome(home)
+  return parsed.replaceOptions(own, ['--model', account?.model ?? 'default'])
 }
 
 /**
@@ -117,7 +119,7 @@ export async function withClaudeApiProviderCommand(launch: ClaudeTerminalLaunch)
   const own = settings.at(-1)
   const cwd = resolveAgentCommandCwd(parsed.slice, launch.cwd)
   const args = own ? ['--settings', expandHome(own.value)] : []
-  const routed = withClaudeApiProviderSettings(args, home, cwd.ok ? cwd.cwd : undefined)
+  const routed = await withClaudeApiProviderSettings(args, home, cwd.ok ? cwd.cwd : undefined)
   if (routed === args) {
     return command
   }

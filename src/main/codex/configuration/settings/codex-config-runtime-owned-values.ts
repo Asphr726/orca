@@ -6,12 +6,11 @@ import {
   applyCodexSharedSqliteHome,
   readCodexSharedSqliteHome
 } from '../toml/config-toml-shared-sqlite-home'
-
-import { applyCodexApiProviderConfig } from '../../../providers/accounts/api-provider/codex-api-provider-config'
+import { carryCodexApiProviderConfig } from '../../../providers/accounts/api-provider/codex-api-provider-config'
 
 /**
  * Values the managed home owns: never mirrored from, or promoted to, the user's own config.
- * The shared sqlite_home line belongs to the history link pass; a mirror only carries it forward.
+ * A mirror only carries forward the history link pass's sqlite_home and an API account's provider.
  */
 export function applyRuntimeOwnedConfig(
   config: string,
@@ -34,9 +33,9 @@ export function applyMeasuredRuntimeOwnedConfig(
   daemonSocketPathExceedsLimit: boolean
 ): string {
   return applyCodexSharedSqliteHome(
-    applyCodexApiProviderConfig(
+    carryCodexApiProviderConfig(
       applyCodexDaemonOverride(config, runtimeHomePath, daemonSocketPathExceedsLimit),
-      runtimeHomePath
+      previousConfig ?? ''
     ),
     readCodexSharedSqliteHome(previousConfig ?? '')
   )

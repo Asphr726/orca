@@ -158,7 +158,7 @@ async function readCodexRateLimits(
     return abortedCodexRateLimitResult()
   }
   // Without `apiKeyBilling`, which would price this provider's tokens at OpenAI's rates.
-  if (isApiProviderHome(options?.codexHomePath)) {
+  if (await isApiProviderHome(options?.codexHomePath)) {
     return {
       ...codexUnavailable(API_PROVIDER_USAGE_MESSAGE, 'unavailable'),
       usageMetadata: { failureKind: 'usage-unavailable' }

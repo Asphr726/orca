@@ -16,18 +16,28 @@ import {
 import { assertCodexProtectsApiKey } from './codex-api-provider-version'
 
 /** The home's files name exactly this account's address, model and key. Never throws. */
-export function apiProviderHomeMatches(
+export const apiProviderHomeMatches = (
   agent: ApiProviderAgent,
   home: string,
   account: ApiProviderAccountRecord
-): boolean {
-  try {
-    return agent === 'claude'
-      ? claudeApiProviderHomeMatches(home, account)
-      : codexApiProviderHomeMatches(home, account)
-  } catch {
-    return false
-  }
+): Promise<boolean> =>
+  (agent === 'claude' ? claudeApiProviderHomeMatches : codexApiProviderHomeMatches)(
+    home,
+    account
+  ).catch(() => false)
+
+const homeChecks = new Map<string, boolean>()
+
+/** What no launch restores by itself, remembered for the summaries, which cannot wait for files. */
+async function checkApiProviderHome(
+  agent: ApiProviderAgent,
+  home: string,
+  account: ApiProviderAccountRecord
+): Promise<void> {
+  const intact = await (
+    agent === 'claude' ? claudeApiProviderHomeMatches : codexApiProviderHomeIntact
+  )(home, account).catch(() => false)
+  homeChecks.set(apiProviderHomeOf(agent, account).keyAccount, intact)
 }
 
 const KEY_CHECK_MS = 60_000
@@ -39,50 +49,50 @@ async function hasApiProviderKey(keyAccount: string): Promise<boolean> {
   return present
 }
 
-/** Looks saved keys up for the next summaries, each at most once a minute. */
-export async function checkApiProviderKeys(
+/** Checks accounts for the next summaries; each saved key is looked up at most once a minute. */
+export async function checkApiProviderAccounts<Account extends ApiProviderAccountRecord>(
   agent: ApiProviderAgent,
-  accounts: readonly ApiProviderAccountRecord[]
+  accounts: readonly Account[],
+  homeOf: (account: Account) => string
 ): Promise<void> {
   if (!apiProviderKeyStore().supported()) {
     return
   }
   await Promise.all(
-    accounts.flatMap((account) => {
+    accounts.map(async (account) => {
       if (!account.apiProvider) {
-        return []
+        return
       }
+      await checkApiProviderHome(agent, homeOf(account), account)
       const { keyAccount } = apiProviderHomeOf(agent, account)
       const checked = keyChecks.get(keyAccount)
-      return checked && Date.now() - checked.at < KEY_CHECK_MS
-        ? []
-        : // A locked Keychain proves nothing about the key.
-          [hasApiProviderKey(keyAccount).catch(() => undefined)]
+      if (!checked || Date.now() - checked.at >= KEY_CHECK_MS) {
+        // A locked Keychain proves nothing about the key.
+        await hasApiProviderKey(keyAccount).catch(() => undefined)
+      }
     })
   )
 }
 
-/** Whether the account needs editing before it can run, as far as the last key check tells. */
+export const isApiProviderHomeIntact = (
+  agent: ApiProviderAgent,
+  account: ApiProviderAccountRecord
+): boolean => homeChecks.get(apiProviderHomeOf(agent, account).keyAccount) !== false
+
+/** Whether the account needs editing before it can run, as far as the last check tells. */
 export function isApiProviderAccountBroken(
   agent: ApiProviderAgent,
-  home: string,
   account: ApiProviderAccountRecord
 ): boolean {
   if (!account.apiProvider) {
     return false
   }
-  try {
-    const { keyAccount } = apiProviderHomeOf(agent, account)
-    return (
-      !apiProviderKeyStore().supported() ||
-      keyChecks.get(keyAccount)?.present === false ||
-      !(agent === 'claude'
-        ? claudeApiProviderHomeMatches(home, account)
-        : codexApiProviderHomeIntact(home, account))
-    )
-  } catch {
-    return true
-  }
+  const { keyAccount } = apiProviderHomeOf(agent, account)
+  return (
+    !apiProviderKeyStore().supported() ||
+    keyChecks.get(keyAccount)?.present === false ||
+    !isApiProviderHomeIntact(agent, account)
+  )
 }
 
 /** Does nothing for a login account; throws rather than letting an API account use another credential. */
@@ -99,11 +109,12 @@ export async function assertApiProviderAccountReady(
   }
   if (agent === 'codex') {
     await assertCodexProtectsApiKey()
-    restoreCodexApiProviderConfig(home, account)
+    // The check below refuses whatever could not be restored.
+    await restoreCodexApiProviderConfig(home).catch(() => undefined)
   }
   const { keyAccount } = apiProviderHomeOf(agent, account)
   const ready =
-    apiProviderHomeMatches(agent, home, account) &&
+    (await apiProviderHomeMatches(agent, home, account)) &&
     (await hasApiProviderKey(keyAccount).catch(() => false))
   if (!ready) {
     throw new ApiProviderAccountError('account-broken')

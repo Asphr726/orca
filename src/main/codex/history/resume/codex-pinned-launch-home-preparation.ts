@@ -4,6 +4,7 @@ import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
+import { restoreCodexApiProviderConfig } from '../../../providers/accounts/api-provider/codex-api-provider-home'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import { syncSystemConfigIntoManagedCodexHome } from '../../configuration/settings/codex-config-mirror'
 import type { CodexSettingsPromotionHomes } from '../../configuration/settings/config-settings-promotion'
@@ -54,6 +55,9 @@ export async function prepareCodexPinnedLaunchHome(
   }
   const isSystemHome =
     normalizeRuntimePathForComparison(home) === normalizeRuntimePathForComparison(systemHomePath)
+  if (!isSystemHome) {
+    await restoreCodexApiProviderConfig(home)
+  }
   const isHooksEnabled = () => isAgentStatusHooksEnabledForAgent(deps.getSettings(), 'codex')
   const settings = deps.getSettings()
   const enabled = isAgentStatusHooksEnabledForAgent(settings, 'codex')

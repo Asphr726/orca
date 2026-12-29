@@ -197,7 +197,7 @@ export function codexStructuredLaunchPart(
     const prepared = await resolvePreparedAccount(basis, selection, environment)
     const { accountHome, codexHome, launchAccount, checkNamed } = prepared
     // Match the first turn's model to avoid duplicate prompt injection on a model switch.
-    const chatLaunch = apiProviderChatLaunch(record, codexHome)
+    const chatLaunch = await apiProviderChatLaunch(record, codexHome)
     const model = chatLaunch.changesProvider ? undefined : record.options?.model
     const inheritedThreadIds = [
       ...new Set(

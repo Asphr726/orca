@@ -1,6 +1,6 @@
 import type { ClaudeSession, ClaudeSessionExit } from '../claude-structured-session-state'
 import { readClaudeOwnTitle } from '../../transcripts/claude-own-title'
-import { apiProviderHomeRevision } from '#shared/agent-accounts/api-provider-home'
+import { isApiProviderRevisionOutdated } from '#shared/agent-accounts/api-provider-home'
 import { claudeHeldSends } from '../turns/claude-command-lifecycle'
 
 /** Sends the live or just-exited child left unanswered; once its exit settled, none. */
@@ -18,12 +18,8 @@ export function claudeHeldSendsOf(
 
 /** The API account's address, model or key changed since this agent launched on it. */
 export function claudeApiAccountEdited(session: ClaudeSession | undefined): boolean {
-  const { apiProviderRevision, claudeConfigDir } = session?.initialization ?? {}
-  return (
-    apiProviderRevision !== undefined &&
-    claudeConfigDir !== undefined &&
-    apiProviderHomeRevision(claudeConfigDir) !== apiProviderRevision
-  )
+  const launched = session?.initialization?.apiProviderRevision
+  return launched !== undefined && isApiProviderRevisionOutdated(launched)
 }
 
 /** Whether this acquisition's root process is proven alive, for lease renewal. */

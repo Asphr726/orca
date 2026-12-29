@@ -28,6 +28,7 @@ import {
   selectSharedSettings
 } from './claude-profile-private-settings'
 import { isPlainRecord } from '../../../../shared/validation/plain-record'
+import { readApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { withClaudeApiProviderHomeSettings } from '../../../providers/accounts/api-provider/claude-api-provider-home'
 
 export function digestValue(entry: unknown): string {
@@ -239,6 +240,8 @@ export async function syncClaudeProfileSettings(
   const copied = tracked ? last.copied : last
   const digests = digestSettings(defaults)
   const next: Record<string, unknown> = mode === 'resume' ? { ...previous } : { ...digests }
+  const apiAccount =
+    basename(source) === 'settings.json' ? await readApiProviderHome(dirname(target)) : null
   let outcome: ClaudeProfileSurfaceOutcome | undefined
   let planned: { read: string; settings: Record<string, unknown> } | undefined
   // Write only once a fresh read matches the merge's input, so a save made meanwhile is merged too.
@@ -269,10 +272,7 @@ export async function syncClaudeProfileSettings(
       mode === 'resume'
         ? { ...account }
         : mergeSettings(defaults, digests, current, lastSync, legacy)
-    const settings =
-      basename(source) === 'settings.json'
-        ? withClaudeApiProviderHomeSettings(dirname(target), merged)
-        : merged
+    const settings = withClaudeApiProviderHomeSettings(apiAccount, merged)
     if (skipManagedHooks && settings.hooks !== account.hooks) {
       syncUserHooks(settings, account)
     }

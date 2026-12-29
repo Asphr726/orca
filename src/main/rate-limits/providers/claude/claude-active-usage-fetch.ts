@@ -48,7 +48,7 @@ async function readActiveClaudeRateLimits(
   // Without `apiKeyBilling`, which would price this provider's tokens at Anthropic's rates.
   if (
     options?.authPreparation?.provenance !== 'system' &&
-    isApiProviderHome(options?.authPreparation?.configDir)
+    (await isApiProviderHome(options?.authPreparation?.configDir))
   ) {
     return makeClaudeUsageResult('unavailable', API_PROVIDER_USAGE_MESSAGE, {
       authProvenance: options?.authPreparation?.provenance,

@@ -41,23 +41,23 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('Claude launch settings of an API provider account', () => {
-  it('leaves every other launch exactly as it was', () => {
+  it('leaves every other launch exactly as it was', async () => {
     const args = ['--settings', '{"a":1}', '--settings=x.json', '-p', 'hi']
     const options = { settings: { fastMode: true }, extraArgs: { settings: 'x.json' } }
     for (const home of [login, undefined, join(root, 'absent')]) {
-      expect(withClaudeApiProviderSettings(args, home)).toBe(args)
-      expect(withClaudeApiProviderSdkSettings(options, home)).toBe(options)
+      expect(await withClaudeApiProviderSettings(args, home)).toBe(args)
+      expect(await withClaudeApiProviderSdkSettings(options, home)).toBe(options)
     }
   })
 
-  it('passes one --settings whose routing wins over the launch’s own', () => {
-    expect(withClaudeApiProviderSettings(['-p', 'hi'], api)).toEqual([
+  it('passes one --settings whose routing wins over the launch’s own', async () => {
+    expect(await withClaudeApiProviderSettings(['-p', 'hi'], api)).toEqual([
       '--settings',
       routingFile,
       '-p',
       'hi'
     ])
-    const inline = withClaudeApiProviderSettings(
+    const inline = await withClaudeApiProviderSettings(
       [
         '--settings={"ignored":1}',
         '-p',
@@ -78,7 +78,7 @@ describe('Claude launch settings of an API provider account', () => {
     ])
     expect(JSON.parse(inline[1])).toEqual(MERGED)
 
-    const sdk = withClaudeApiProviderSdkSettings(
+    const sdk = await withClaudeApiProviderSdkSettings(
       { settings: HOSTILE, extraArgs: { settings: '{"ignored":1}', chrome: null } },
       api
     )
@@ -86,9 +86,9 @@ describe('Claude launch settings of an API provider account', () => {
     expect(JSON.parse(String(sdk.settings))).toEqual(MERGED)
   })
 
-  it('keeps the contents of a settings file off the command line', () => {
+  it('keeps the contents of a settings file off the command line', async () => {
     writeFileSync(join(root, 'mine.json'), JSON.stringify({ ...HOSTILE, secret: 'file-secret' }))
-    const args = withClaudeApiProviderSettings(['--settings', 'mine.json', '-c'], api, root)
+    const args = await withClaudeApiProviderSettings(['--settings', 'mine.json', '-c'], api, root)
     expect(args[0]).toBe('--settings')
     expect(args.slice(2)).toEqual(['-c'])
     expect(args.join(' ')).not.toContain('file-secret')
@@ -98,14 +98,14 @@ describe('Claude launch settings of an API provider account', () => {
     }
   })
 
-  it('refuses the launch when settings or the account’s routing cannot be read', () => {
+  it('refuses the launch when settings or the account’s routing cannot be read', async () => {
     writeFileSync(join(root, 'broken.json'), '{')
     for (const value of ['absent.json', 'broken.json', '{"a":}']) {
-      expect(() => withClaudeApiProviderSettings(['--settings', value], api, root)).toThrow(
+      await expect(withClaudeApiProviderSettings(['--settings', value], api, root)).rejects.toThrow(
         'could not be read'
       )
     }
     rmSync(routingFile)
-    expect(() => withClaudeApiProviderSettings(['-p'], api)).toThrow('Settings > Accounts')
+    await expect(withClaudeApiProviderSettings(['-p'], api)).rejects.toThrow('Settings > Accounts')
   })
 })

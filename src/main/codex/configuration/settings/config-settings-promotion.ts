@@ -26,7 +26,7 @@ import {
   planCodexRegistrationPromotion,
   readCodexRegistrationBaseline
 } from './config-plugin-registration-promotion'
-import { isCodexApiProviderHome } from '../../../providers/accounts/api-provider/codex-api-provider-config'
+import { holdsCodexApiProvider } from '../../../providers/accounts/api-provider/codex-api-provider-config'
 import { hasCodexRegistrationEntries } from '../toml/config-toml-plugin-registration-tables'
 import {
   isCodexNativeSourceCheckPending,
@@ -181,7 +181,7 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
   }
   const runtimeToml =
     runtimeTomlObservation.kind === 'present' ? runtimeTomlObservation.value : null
-  if (isCodexApiProviderHome(runtimeHomePath, runtimeToml)) {
+  if (holdsCodexApiProvider(runtimeToml)) {
     return planWithoutPromotion(runtimeHomePath, runtimeToml)
   }
   // Scalars need a baseline to distinguish stale copies from new Codex edits.

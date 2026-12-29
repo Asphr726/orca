@@ -17,11 +17,13 @@ function pathOf(home: AgentSessionAccountHome): string | null {
   return isLegacyAgentSessionAccountHome(home) ? home.path : null
 }
 
-export function apiProviderChatLaunch(
+export async function apiProviderChatLaunch(
   record: Pick<AgentSessionRecord, 'accountHome' | 'launchedAccount' | 'providerHandleChain'>,
   home: string
-): ApiProviderChatLaunch {
-  const apiModel = isApiProviderHome(home) ? readApiProviderHome(home)?.model : undefined
+): Promise<ApiProviderChatLaunch> {
+  const apiModel = (await isApiProviderHome(home))
+    ? (await readApiProviderHome(home))?.model
+    : undefined
   const launched = record.launchedAccount
   const last = pathOf(launched?.accountHome ?? record.accountHome)
   const same =
@@ -29,7 +31,7 @@ export function apiProviderChatLaunch(
     normalizeRuntimePathForComparison(last) === normalizeRuntimePathForComparison(home)
   const ranBefore = launched !== undefined || record.providerHandleChain.length > 0
   // The saved flag outlives a removed account's home.
-  const wasApi = launched?.apiProvider === true || isApiProviderHome(last)
+  const wasApi = launched?.apiProvider === true || (await isApiProviderHome(last))
   return {
     ...(apiModel ? { apiModel } : {}),
     ...(ranBefore && !same && (apiModel !== undefined || wasApi)

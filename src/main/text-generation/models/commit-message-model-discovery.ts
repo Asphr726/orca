@@ -140,6 +140,14 @@ async function discoverModelsOnce(
       : {}),
     error: couldNotStart
   })
+  let args = plan.args
+  if (input.agentId === 'claude' && !input.options.wslDistro) {
+    try {
+      args = await withClaudeApiProviderSettings(args, env?.CLAUDE_CONFIG_DIR, input.options.cwd)
+    } catch (error) {
+      return { result: startFailure(error) }
+    }
+  }
   // The app-server answers `model/list` over the stdin it must keep open.
   const appServer = spec.modelDiscovery !== undefined && 'listing' in spec.modelDiscovery
   const startDiscovery = (): LocalProcessExecution<DiscoverCommitMessageModelsResult> => {
@@ -153,10 +161,7 @@ async function discoverModelsOnce(
       try {
         child = input.spawnAgent({
           binary,
-          args:
-            input.agentId === 'claude' && !input.options.wslDistro
-              ? withClaudeApiProviderSettings(plan.args, env?.CLAUDE_CONFIG_DIR, input.options.cwd)
-              : plan.args,
+          args,
           cwd: input.options.cwd,
           env: input.options.wslDistro ? input.env : env,
           commandEnv: plan.env,

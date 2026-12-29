@@ -216,7 +216,7 @@ async function resolveSelectedAccountCodexHomeForResume(
   }
   // A plain resume never moves a thread onto or off an account its API provider bills.
   if (
-    isApiProviderHome(targetHome) !==
+    (await isApiProviderHome(targetHome)) !==
     ((await readCodexRolloutModelProvider(args.filePath)) === CODEX_API_PROVIDER_ID)
   ) {
     return null

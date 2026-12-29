@@ -160,7 +160,8 @@ export async function resolveSidecarCliEnv(
         base,
         await awaitAbortable(resolvers.prepareForClaudeLaunch(target), signal)
       )
-      return { ok: true, env: base, paid: !wslDistro && isApiProviderHome(base.CLAUDE_CONFIG_DIR) }
+      const paid = !wslDistro && (await isApiProviderHome(base.CLAUDE_CONFIG_DIR))
+      return { ok: true, env: base, paid }
     }
     if (agentId === 'codex' && resolvers.prepareForCodexLaunch) {
       const codexHome = await awaitAbortable(
@@ -177,7 +178,8 @@ export async function resolveSidecarCliEnv(
         }
         delete base.ORCA_CODEX_HOME
       }
-      return { ok: true, env: base, paid: !wslDistro && isApiProviderHome(base.CODEX_HOME) }
+      const paid = !wslDistro && (await isApiProviderHome(base.CODEX_HOME))
+      return { ok: true, env: base, paid }
     }
   } catch (error) {
     return { ok: false, paid: error instanceof ApiProviderAccountError }

@@ -240,7 +240,7 @@ it('keeps an API account’s routing through every sync, and out of the personal
     }
   }
   writeFileSync(source, JSON.stringify(own))
-  writeClaudeApiProviderHome(home, {
+  await writeClaudeApiProviderHome(home, {
     id: 'account-1',
     email: 'Relay',
     apiProvider: { baseUrl: 'https://relay.example', model: 'relay-model', keyRevision: 'r1' }

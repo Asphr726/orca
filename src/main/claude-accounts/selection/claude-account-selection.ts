@@ -46,8 +46,8 @@ import {
 } from './observed-claude-managed-login'
 
 import {
-  apiProviderHomeMatches,
   isApiProviderAccountBroken,
+  isApiProviderHomeIntact,
   assertApiProviderAccountReady
 } from '../../providers/accounts/api-provider/api-provider-account-check'
 import { removeApiProviderKeyOf } from '../../providers/accounts/api-provider/api-provider-account-operations'
@@ -152,13 +152,10 @@ export class ClaudeAccountSelection {
     if (account.apiProvider) {
       const summary = {
         ...this.savedSummary(account),
-        ...apiProviderSummary(
-          account.apiProvider,
-          isApiProviderAccountBroken('claude', home, account)
-        ),
+        ...apiProviderSummary(account.apiProvider, isApiProviderAccountBroken('claude', account)),
         home
       }
-      return apiProviderHomeMatches('claude', home, account)
+      return isApiProviderHomeIntact('claude', account)
         ? summary
         : { ...summary, needsSignIn: true }
     }

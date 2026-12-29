@@ -37,15 +37,12 @@ function withTeammateModeAuto(args: string[]): string[] {
 }
 
 async function runClaudeAgentTeams(env: Record<string, string>, args: string[]): Promise<number> {
+  const claudeArgs = await withClaudeApiProviderSettings(
+    withTeammateModeAuto(args),
+    env.CLAUDE_CONFIG_DIR
+  )
   return await new Promise((resolve, reject) => {
-    const child = spawn(
-      'claude',
-      withClaudeApiProviderSettings(withTeammateModeAuto(args), env.CLAUDE_CONFIG_DIR),
-      {
-        stdio: 'inherit',
-        env
-      }
-    )
+    const child = spawn('claude', claudeArgs, { stdio: 'inherit', env })
     child.once('error', reject)
     child.once('exit', (code, signal) => {
       if (typeof code === 'number') {

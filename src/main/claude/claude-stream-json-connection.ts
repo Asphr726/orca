@@ -111,11 +111,16 @@ export async function openClaudeStreamJsonConnection(
     buildClaudeChildProcessEnv(launch.env, { inheritedEnv, envToDelete: launch.envToDelete })
   )
   await launch.beforeSpawn?.(launch.cwd, env)
+  const options = await withClaudeApiProviderSdkSettings(
+    launch.options,
+    env.CLAUDE_CONFIG_DIR,
+    launch.cwd
+  )
   const inbox = createClaudeUserMessageQueue()
   const session = (queryImpl ?? query)({
     prompt: inbox.messages,
     options: {
-      ...withClaudeApiProviderSdkSettings(launch.options, env.CLAUDE_CONFIG_DIR, launch.cwd),
+      ...options,
       cwd: launch.cwd,
       env: withOrcaClaudeChatEntrypoint(env, process.platform),
       pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,

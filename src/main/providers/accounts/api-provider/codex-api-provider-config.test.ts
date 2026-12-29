@@ -4,7 +4,11 @@ import { join } from 'node:path'
 import { parse } from 'smol-toml'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { syncSystemConfigIntoManagedCodexHome } from '../../../codex/configuration/settings/codex-config-mirror'
-import { codexApiProviderHomeMatches, writeCodexApiProviderHome } from './codex-api-provider-home'
+import {
+  codexApiProviderHomeMatches,
+  restoreCodexApiProviderConfig,
+  writeCodexApiProviderHome
+} from './codex-api-provider-home'
 
 const ACCOUNT = {
   id: 'account-1',
@@ -41,12 +45,21 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('the config of a Codex API provider account', () => {
-  it('survives every sync with the personal config, which never receives it', () => {
+  it('survives every sync with the personal config, which never receives it', async () => {
     writeFileSync(join(personal, 'config.toml'), PERSONAL)
-    writeCodexApiProviderHome(home, ACCOUNT)
-    for (let pass = 0; pass < 3; pass++) {
+    await writeCodexApiProviderHome(home, ACCOUNT)
+    const damages = [
+      // What Codex's own `/model` picker saves in the account's home.
+      (text: string) => text.replace('relay-model', 'picked-model').replace('on-request', 'never'),
+      (text: string) => text.replace('model_provider = "orca_api"', ''),
+      () => null,
+      (text: string) => text
+    ]
+    for (const damage of damages) {
       sync()
-      expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
+      // Every launch does this before it starts Codex.
+      await restoreCodexApiProviderConfig(home)
+      expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
       // Long temp paths also get Orca's daemon override.
       const { features: _daemon, ...synced } = parse(config(home))
       expect(synced).toEqual({
@@ -67,29 +80,30 @@ describe('the config of a Codex API provider account', () => {
         }
       })
       expect(config(personal)).toBe(PERSONAL)
-      // What Codex's own `/model` picker saves in the account's home.
-      writeFileSync(
-        join(home, 'config.toml'),
-        config(home).replace('relay-model', 'picked-model').replace('on-request', 'never')
-      )
+      const left = damage(config(home))
+      if (left === null) {
+        rmSync(join(home, 'config.toml'))
+      } else {
+        writeFileSync(join(home, 'config.toml'), left)
+      }
     }
   })
 
-  it('does not seed a missing personal config, even once its marker is gone', () => {
-    writeCodexApiProviderHome(home, ACCOUNT)
+  it('does not seed a missing personal config, even once its marker is gone', async () => {
+    await writeCodexApiProviderHome(home, ACCOUNT)
     sync()
     sync()
     expect(existsSync(join(personal, 'config.toml'))).toBe(false)
-    expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
+    expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
 
     rmSync(join(home, 'orca-api-provider.json'))
     sync()
     expect(existsSync(join(personal, 'config.toml'))).toBe(false)
-    expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(false)
+    expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(false)
   })
 
-  it('is refused when another endpoint, provider or login could answer instead', () => {
-    writeCodexApiProviderHome(home, ACCOUNT)
+  it('is refused when another endpoint, provider or login could answer instead', async () => {
+    await writeCodexApiProviderHome(home, ACCOUNT)
     const intact = config(home)
     for (const tampered of [
       intact.replace('https://relay.example', 'https://other.example'),
@@ -99,15 +113,15 @@ describe('the config of a Codex API provider account', () => {
     ]) {
       expect(tampered).not.toBe(intact)
       writeFileSync(join(home, 'config.toml'), tampered)
-      expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(false)
+      expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(false)
     }
     writeFileSync(join(home, 'config.toml'), intact)
-    expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
+    expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
     writeFileSync(join(home, 'auth.json'), '{}')
-    expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(false)
+    expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(false)
   })
 
-  it('replaces provider settings in any spelling a user may have typed', () => {
+  it('replaces provider settings in any spelling a user may have typed', async () => {
     writeFileSync(
       join(home, 'config.toml'),
       `"model" = "a"
@@ -118,8 +132,8 @@ notify = ["keep"] # kept
 base_url = "https://x.example"
 `
     )
-    writeCodexApiProviderHome(home, ACCOUNT)
-    expect(codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
+    await writeCodexApiProviderHome(home, ACCOUNT)
+    expect(await codexApiProviderHomeMatches(home, ACCOUNT)).toBe(true)
     expect(parse(config(home)).notify).toEqual(['keep'])
   })
 })

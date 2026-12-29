@@ -2,7 +2,6 @@ import { savedCodexUser } from './saved-codex-user'
 import { hasChatGptCredential, isNonEmptyString } from './codex-credential-fields'
 import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { type CodexAuthIdentity, readCodexAuthIdentity } from './codex-auth-identity'
-import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -59,9 +58,7 @@ export function isCodexHomeAuthReadyForLaunch(args: {
   return (
     args.target.runtime !== 'host' ||
     !args.codexHomePath ||
-    !isManagedHostCodexHome(args.codexHomePath, args.settings) ||
-    // Its key is in the Keychain, and the launch already checked it.
-    isApiProviderHome(args.codexHomePath) ||
+    !needsStoredCodexCredential(args.codexHomePath, args.settings) ||
     hasStoredCodexCredential(join(args.codexHomePath, 'auth.json'))
   )
 }
@@ -81,7 +78,7 @@ async function waitForStoredCodexCredential(authPath: string): Promise<boolean> 
   return false
 }
 
-function isManagedHostCodexHome(
+function needsStoredCodexCredential(
   codexHomePath: string,
   settings: GlobalSettings | undefined
 ): boolean {
@@ -90,6 +87,8 @@ function isManagedHostCodexHome(
     settings?.codexManagedAccounts?.some(
       (account) =>
         account.managedHomeRuntime !== 'wsl' &&
+        // Its key is in the Keychain, and the launch already checked it.
+        !account.apiProvider &&
         normalizeRuntimePathForComparison(account.managedHomePath) === expected
     ) === true
   )

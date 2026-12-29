@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { CLAUDE_API_PROVIDER_SETTINGS_FILE } from '#shared/agent-accounts/claude/claude-api-provider-files'
 import { mergeClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { quotePosixShell } from '#shared/shell/launch/shell-argument-quoting'
 import { isPlainRecord } from '#shared/validation/plain-record'
-import { writeApiProviderHome } from './api-provider-home-marker'
-import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
+import { writeApiProviderFile, writeApiProviderHome } from './api-provider-home-marker'
 import {
   API_PROVIDER_KEYCHAIN_SERVICE,
   apiProviderHomeOf,
@@ -59,12 +58,11 @@ export function claudeApiProviderRouting(account: ApiProviderHome): Record<strin
   }
 }
 
-/** `settings` for this home's settings.json; the same object when the home is no API account's. */
+/** `settings` for the settings.json of `account`'s home; the same object without an account. */
 export function withClaudeApiProviderHomeSettings(
-  home: string,
+  account: ApiProviderHome | null,
   settings: Record<string, unknown>
 ): Record<string, unknown> {
-  const account = readApiProviderHome(home)
   return account
     ? {
         ...mergeClaudeApiProviderSettings(settings, claudeApiProviderRouting(account)),
@@ -73,9 +71,9 @@ export function withClaudeApiProviderHomeSettings(
     : settings
 }
 
-function readJsonRecord(path: string): Record<string, unknown> | null {
+async function readJsonRecord(path: string): Promise<Record<string, unknown> | null> {
   try {
-    const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    const value: unknown = JSON.parse(await readFile(path, 'utf8'))
     return isPlainRecord(value) ? value : null
   } catch {
     return null
@@ -83,24 +81,19 @@ function readJsonRecord(path: string): Record<string, unknown> | null {
 }
 
 /** Each file is replaced whole, so no reader sees the new address with the old key's name. */
-export function writeClaudeApiProviderHome(home: string, account: ApiProviderAccountRecord): void {
-  const marker = apiProviderHomeOf('claude', account)
-  const settingsPath = join(home, 'settings.json')
-  const routing = claudeApiProviderRouting(marker)
-  writeApiProviderHome(home, marker)
-  writeFileAtomically(
+export async function writeClaudeApiProviderHome(
+  home: string,
+  account: ApiProviderAccountRecord
+): Promise<void> {
+  const marker = await writeApiProviderHome('claude', home, account)
+  await writeApiProviderFile(
     join(home, CLAUDE_API_PROVIDER_SETTINGS_FILE),
-    `${JSON.stringify(routing, null, 2)}\n`,
-    { mode: 0o600 }
+    claudeApiProviderRouting(marker)
   )
-  writeFileAtomically(
+  const settingsPath = join(home, 'settings.json')
+  await writeApiProviderFile(
     settingsPath,
-    `${JSON.stringify(
-      withClaudeApiProviderHomeSettings(home, readJsonRecord(settingsPath) ?? {}),
-      null,
-      2
-    )}\n`,
-    { mode: 0o600 }
+    withClaudeApiProviderHomeSettings(marker, (await readJsonRecord(settingsPath)) ?? {})
   )
 }
 
@@ -115,15 +108,18 @@ function holdsClaudeRouting(settings: unknown, routing: Record<string, unknown>)
   )
 }
 
-export function claudeApiProviderHomeMatches(
+export async function claudeApiProviderHomeMatches(
   home: string,
   account: ApiProviderAccountRecord
-): boolean {
+): Promise<boolean> {
   const expected = apiProviderHomeOf('claude', account)
   const routing = claudeApiProviderRouting(expected)
   return (
-    isDeepStrictEqual(readApiProviderHome(home), expected) &&
-    isDeepStrictEqual(readJsonRecord(join(home, CLAUDE_API_PROVIDER_SETTINGS_FILE)), routing) &&
-    holdsClaudeRouting(readJsonRecord(join(home, 'settings.json')), routing)
+    isDeepStrictEqual(await readApiProviderHome(home), expected) &&
+    isDeepStrictEqual(
+      await readJsonRecord(join(home, CLAUDE_API_PROVIDER_SETTINGS_FILE)),
+      routing
+    ) &&
+    holdsClaudeRouting(await readJsonRecord(join(home, 'settings.json')), routing)
   )
 }
