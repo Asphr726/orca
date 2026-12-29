@@ -33,6 +33,7 @@ import {
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { STALE_THRESHOLD_MS } from '../../rate-limits/service/service-types'
 import { claudeRecoveryLogin, hasCodexSubscription } from './next-account-sign-in'
+import { isApiProviderAccountReady } from './api-provider/api-provider-account-check'
 import {
   classifyCooldownSkipRoom,
   logNoAccountOnce,
@@ -59,6 +60,7 @@ export type AccountCandidateSettings = Partial<
 export type AccountCandidate = {
   id: string
   label: string
+  billedByProvider?: true
 }
 
 export function hostCooldownAccountKey(
@@ -128,6 +130,22 @@ export type NextHostAccountResolution =
       cooldownRoom?: CooldownRoom
     }
 
+function apiAccountLogin(
+  provider: OrderedAccountProvider,
+  account: ClaudeManagedAccount | CodexManagedAccount,
+  router: ReturnType<typeof getClaudeProfileRouter>
+) {
+  const home =
+    'managedHomePath' in account ? account.managedHomePath : router?.accountHome(account.id)
+  return (
+    home && {
+      home,
+      covered: false,
+      checkLogin: () => isApiProviderAccountReady(provider, home, account)
+    }
+  )
+}
+
 /** First later saved signed-in account in order that can open history and is not cooling down.
  *  Accounts whose fresh reading shows room go first; unknown ones only when none has room. A spent
  *  window vetoes while fresh, or at any age until its known reset. A signed-out one vetoes until
@@ -141,6 +159,8 @@ export async function resolveNextHostAccount(input: {
   activeAccount: { id: string | null; home: string; coveredBySystemDefault?: boolean }
   refused?: (id: string | null) => boolean
   affectedChats: readonly RecoveryHistorySubject[]
+  /** Considers only API accounts, or only the others: a caller asks for the paid ones last. */
+  apiAccounts?: boolean
   skipHistoryCheck?: boolean
   /** Set once the caller records `renewed` when it selects; otherwise those accounts stay cooling down. */
   recordsRenewed?: boolean
@@ -155,7 +175,7 @@ export async function resolveNextHostAccount(input: {
     settings.providerAccountOrder?.[provider]
   )
   const candidates = order.accountsAfterInOrder(ordered, activeAccount.id)
-  if (!candidates.length || roster.some((a) => a.id === activeAccount.id && a.apiProvider)) {
+  if (!candidates.length) {
     return { reason: 'no-other-account' }
   }
   const paused = readPausedAccountIds(settings, provider)
@@ -238,17 +258,18 @@ export async function resolveNextHostAccount(input: {
       ...(renewed.length > 0 && { renewed }),
       candidate: {
         id: account.id,
-        label: getManagedAccountDisplayName(names, provider, account.id) ?? account.email
+        label: getManagedAccountDisplayName(names, provider, account.id) ?? account.email,
+        ...(account.apiProvider && { billedByProvider: true as const })
       }
     }
   }
 
   for (const account of candidates) {
     input.assertCurrent?.()
-    const block = switchDestinationBlock(account, paused)
+    const block = switchDestinationBlock(account, paused, true)
     if (
       block === 'other-runtime' ||
-      block === 'api-provider' ||
+      Boolean(account.apiProvider) !== (input.apiAccounts === true) ||
       (provider === 'claude' && router === undefined)
     ) {
       continue
@@ -261,8 +282,9 @@ export async function resolveNextHostAccount(input: {
       skip(account, 'notSignedIn')
       continue
     }
-    const login =
-      'managedHomePath' in account
+    const login = account.apiProvider
+      ? apiAccountLogin(provider, account, router)
+      : 'managedHomePath' in account
         ? {
             home: account.managedHomePath,
             checkLogin: () => hasCodexSubscription(account, now),

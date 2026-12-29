@@ -208,6 +208,8 @@ export type AutomaticAccountSwitchResult =
       reread?: AutomaticAccountSwitchAttemptProps['reread']
       movedFrom?: string
       movedTo?: string
+      /** The account moved to is an API account: its use is billed. */
+      billedByProvider?: true
       onwardCause?: AutomaticSwitchOnwardCause
       hop?: number
       handledHops?: ReadonlyMap<string, number | undefined>

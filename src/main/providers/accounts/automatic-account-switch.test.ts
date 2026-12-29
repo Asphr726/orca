@@ -15,6 +15,8 @@ import { agentSessionRecordFixture } from '../../native-chat/testing/agent-sessi
 import { fetchInactiveClaudeAccountUsage } from '../../rate-limits/providers/claude/claude-managed-account-usage'
 import { fetchCodexRateLimits } from '../../rate-limits/providers/codex/codex-fetcher'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { installApiProviderKeyStore } from './api-provider/api-provider-key-store'
+import { writeCodexApiProviderHome } from './api-provider/codex-api-provider-home'
 import {
   MANAGED_ACCOUNT_LANES,
   switchAccountAfterLimit,
@@ -423,3 +425,82 @@ it.each([true, false])(
     }
   }
 )
+
+it('moves onto a paid API account only with its own opt-in and after every subscription', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'orca-auto-switch-api-'))
+  const restoreKeys = installApiProviderKeyStore({
+    supported: () => true,
+    write: async () => {},
+    read: async () => 'fake-key',
+    has: async () => true,
+    remove: async () => {}
+  })
+  try {
+    const { settings: base, accounts, transcriptPath } = makeCodexFixture(root, ['a', 'b'])
+    const paid: CodexManagedAccount = {
+      ...accounts[0],
+      id: 'p',
+      email: 'Relay',
+      managedHomePath: join(root, 'codex-accounts', 'p', 'home'),
+      providerAccountId: null,
+      workspaceAccountId: null,
+      apiProvider: { baseUrl: 'https://relay.example/v1', model: 'm-1', keyRevision: 'r1' }
+    }
+    mkdirSync(paid.managedHomePath, { recursive: true })
+    writeCodexApiProviderHome(paid.managedHomePath, { ...paid, apiProvider: paid.apiProvider! })
+    const run = async (from: 'a' | 'p', over: Partial<typeof base>) => {
+      const home = (from === 'a' ? accounts[0] : paid).managedHomePath
+      let settings = {
+        ...base,
+        codexManagedAccounts: [...accounts, paid],
+        activeCodexManagedAccountId: from,
+        activeCodexManagedAccountIdsByRuntime: { host: from, wsl: {} },
+        // The paid account is next in order, so only the rule itself can put it last.
+        providerAccountOrder: { codex: ['a', 'p', 'b'] },
+        ...over
+      }
+      return switchAccountAfterLimit(
+        {
+          provider: 'codex',
+          cuts: [makeCut(home, 'turn-paid', NOW)],
+          isCurrent: () => true,
+          commitAtCut: (_t, commit) => commit()
+        },
+        {
+          lane: MANAGED_ACCOUNT_LANES.codex,
+          settings: () => settings,
+          saveState: (patch) => {
+            settings = { ...settings, ...patch }
+          },
+          rateLimits: null,
+          launchEnv: () => ({}),
+          launchHome: async () => ({ variable: 'CODEX_HOME', path: home }),
+          transcript: async () => transcriptPath,
+          canPrepare: () => true,
+          select: async (id, beforeCommit) => {
+            beforeCommit(() => true)
+            return { activeAccountId: id }
+          },
+          now: () => NOW
+        }
+      )
+    }
+    const spentB = { accountCooldowns: { codex: { b: NOW + HOUR } } }
+    const optIn = { automaticSwitchingToApiAccounts: true }
+    expect(await run('a', spentB)).toMatchObject({ reasons: [{ reason: 'all-cooling-down' }] })
+    const subscription = await run('a', optIn)
+    expect(subscription).toMatchObject({ movedTo: 'b@example.test' })
+    expect(subscription).not.toHaveProperty('billedByProvider')
+    expect(await run('a', { ...spentB, ...optIn })).toMatchObject({
+      movedTo: 'Relay',
+      billedByProvider: true
+    })
+    expect(
+      await run('a', { ...spentB, ...optIn, pausedAccounts: { codex: ['p'] } })
+    ).toHaveProperty('reasons')
+    expect(await run('p', {})).toMatchObject({ movedTo: 'b@example.test' })
+  } finally {
+    restoreKeys()
+    rmSync(root, { recursive: true, force: true })
+  }
+})

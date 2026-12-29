@@ -11,6 +11,7 @@ import {
   readAutomaticAccountSwitchHandledCuts,
   type AutomaticAccountSwitchSettings
 } from '../../../shared/settings/host-owned-settings'
+import { switchesToApiAccounts } from '../../../shared/agent-accounts/switch-destination'
 import { readPausedAccountIds } from '../../../shared/settings/paused-accounts'
 import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
@@ -24,6 +25,7 @@ import {
   hasClaudeNonSubscriptionSettingsEnv,
   type RecoveryTranscriptReader
 } from './account-recovery-history'
+import { isApiProviderHome } from './api-provider/api-provider-home-marker'
 import { recordManagedSourceCooldowns } from './automatic-switch-source-recording'
 import { claudeRecoveryLogin } from './next-account-sign-in'
 import { standingRefusals } from './account-refusals'
@@ -112,8 +114,11 @@ export async function switchAccountAfterLimit(
   const deadlineAt = now + SWITCH_LOCAL_OP_TIMEOUT_MS
   const timed = <T>(p: Promise<T>) => withTimeoutResult(p, Math.max(1, deadlineAt - deps.now()))
   let accounts = deps.lane.accounts(settings) ?? []
+  const none = Promise.resolve(false)
   const checkHome =
-    provider === 'claude' ? (p: string) => timed(hasClaudeNonSubscriptionSettingsEnv(p)) : undefined
+    provider === 'claude'
+      ? (p: string) => timed(isApiProviderHome(p) ? none : hasClaudeNonSubscriptionSettingsEnv(p))
+      : undefined
   settings = await recordManagedSourceCooldowns(provider, cuts, after, now, accounts, isCurrent, {
     ...deps,
     skipHome: checkHome && ((p) => checkHome(p).then((r) => !r.ok || r.value))
@@ -195,7 +200,8 @@ export async function switchAccountAfterLimit(
     accounts = deps.lane.accounts(settings) ?? []
     paused = readPausedAccountIds(settings, provider)
   }
-  const otherReason = otherHostAccountsSkipReason(accounts, id, paused)
+  const toApi = switchesToApiAccounts(settings)
+  const otherReason = otherHostAccountsSkipReason(accounts, id, paused, toApi)
   if (otherReason) {
     return reasonResult(otherReason)
   }
@@ -217,7 +223,7 @@ export async function switchAccountAfterLimit(
       active && router && !('managedHomePath' in active)
         ? (await bound(claudeRecoveryLogin(router, launchEnv)(active))).covered
         : false
-    const search = async () => {
+    const search = async (apiAccounts = false) => {
       const now = deps.now()
       const obs = deps.rateLimits?.cachedAccountUsage(provider, true)
       const lists = affected.map((c) =>
@@ -233,6 +239,7 @@ export async function switchAccountAfterLimit(
           launchEnv,
           activeAccount: { id, home: launch.path, coveredBySystemDefault: covered },
           affectedChats: affected.map(recoverySubject),
+          apiAccounts,
           skipHistoryCheck: true,
           recordsRenewed: true,
           now,
@@ -263,6 +270,11 @@ export async function switchAccountAfterLimit(
       next = await search()
       assertCurrent()
       reread = !read.ok ? 'timeout' : 'candidate' in next ? 'helped' : 'no_help'
+    }
+    if (toApi && 'reason' in next) {
+      const paid = await search(true)
+      assertCurrent()
+      next = 'candidate' in paid || next.reason === 'no-other-account' ? paid : next
     }
     logNoAccountOnce(provider, next)
     const handledIds = affected.map((entry) =>
@@ -303,6 +315,7 @@ export async function switchAccountAfterLimit(
           ...(reread && { reread }),
           ...(onwardFrom ? { movedFrom: onwardFrom } : {}),
           movedTo: next.candidate.label,
+          ...(next.candidate.billedByProvider ? { billedByProvider: true as const } : {}),
           ...(onwardHop !== undefined ? { hop: onwardHop } : {}),
           handled: affected
         }

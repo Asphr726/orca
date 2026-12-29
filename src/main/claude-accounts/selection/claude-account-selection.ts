@@ -28,6 +28,10 @@ import {
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
+import {
+  AUTOMATIC_API_SWITCH_OFF_MESSAGE,
+  switchesToApiAccounts
+} from '../../../shared/agent-accounts/switch-destination'
 import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '../../../shared/agent-accounts/claude/claude-sign-in-link'
 import {
   accountHoldsNoLogin,
@@ -58,7 +62,8 @@ export type ClaudeAccountSettings = Pick<
 >
 
 export type ClaudeAccountStore = {
-  getSettings: () => ClaudeAccountSettings
+  getSettings: () => ClaudeAccountSettings &
+    Partial<Pick<GlobalSettings, 'automaticAccountSwitching' | 'automaticSwitchingToApiAccounts'>>
   updateSettings: (
     patch: Partial<ClaudeAccountSettings>,
     options?: { notifyListeners?: boolean }
@@ -252,8 +257,8 @@ export class ClaudeAccountSelection {
       }
       const { needsSignIn, home, runsOnSystemDefault } = this.summarize(account)
       if (account.apiProvider) {
-        if (beforeCommit) {
-          throw new Error('Automatic switching does not use API provider accounts.')
+        if (beforeCommit && !switchesToApiAccounts(this.store.getSettings())) {
+          throw new Error(AUTOMATIC_API_SWITCH_OFF_MESSAGE)
         }
         const accountHome = this.runtimeAuth.router.accountHome(accountId)
         await assertApiProviderAccountReady('claude', accountHome, account)

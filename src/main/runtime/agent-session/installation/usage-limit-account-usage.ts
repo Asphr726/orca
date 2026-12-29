@@ -3,7 +3,10 @@ import { realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
-import { switchDestinationBlock } from '../../../../shared/agent-accounts/switch-destination'
+import {
+  switchDestinationBlock,
+  switchesToApiAccounts
+} from '../../../../shared/agent-accounts/switch-destination'
 import * as demandEval from '../../../../shared/agent-accounts/next-account-in-order'
 import * as cdCodec from '../../../../shared/agent-accounts/account-cooldown-codec'
 import { getObservedAccountUsage } from '../../../../shared/agent-usage/rate-limits/account-usage-observations'
@@ -255,7 +258,7 @@ export function earliestOtherCoolingDownAccountResetAt(
   const activeId = sourceId !== undefined ? sourceId : hostSelectionId(p, s)
   const roster = (p === 'claude' ? s.claudeManagedAccounts : s.codexManagedAccounts) ?? []
   const vs = roster.flatMap((a) => {
-    if (a.id === activeId || switchDestinationBlock(a, paused)) {
+    if (a.id === activeId || switchDestinationBlock(a, paused, switchesToApiAccounts(s))) {
       return []
     }
     const r =

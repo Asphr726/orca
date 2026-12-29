@@ -52,6 +52,9 @@ export function sameAccountLogin(a?: MA, b?: MA): boolean {
   if (!a || !b) {
     return false
   }
+  if (a.apiProvider || b.apiProvider) {
+    return a.id === b.id && a.apiProvider?.keyRevision === b.apiProvider?.keyRevision
+  }
   if ('managedHomePath' in a && 'managedHomePath' in b) {
     return cxKey(a) === cxKey(b) && a.email.trim().toLowerCase() === b.email.trim().toLowerCase()
   }

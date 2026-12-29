@@ -7,6 +7,7 @@ import {
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../shared/agent-session/journal/agent-session-turn-notice'
 import {
   automaticSwitchMovedToSentence,
+  withProviderBillingNote,
   automaticSwitchNoteClientMessageId
 } from '../../../shared/agent-session/journal/automatic-switch-note'
 import { usageLimitModelFamily } from '../../../shared/agent-session/failures/agent-session-usage-limit'
@@ -138,7 +139,7 @@ export function createAutomaticSwitchNoteWriter(
     ): Promise<boolean> => {
       const { label } = adapter
       if (!('reasons' in result)) {
-        const text =
+        const moved =
           result.movedFrom &&
           result.movedTo &&
           (result.onwardCause ?? 'signed-out') === 'signed-out'
@@ -146,6 +147,7 @@ export function createAutomaticSwitchNoteWriter(
             : result.movedTo
               ? automaticSwitchMovedToSentence(result.movedTo)
               : `Switched this host to the next ${label} account automatically.`
+        const text = withProviderBillingNote(moved, result.billedByProvider)
         for (const cut of result.handled?.length ? result.handled : [result]) {
           if (isOpen(cut.id)) {
             const hop = result.handledHops

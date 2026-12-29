@@ -1,6 +1,7 @@
 import type { OrderedAccountProvider } from '#shared/agent-accounts/provider-account-order'
 import {
   hasSwitchDestination,
+  switchesToApiAccounts,
   type SwitchDestinationAccount
 } from '#shared/agent-accounts/switch-destination'
 import { readPausedAccountIds, type PausedAccounts } from '#shared/settings/paused-accounts'
@@ -10,6 +11,8 @@ type OtherAccountSettings = Parameters<typeof hostSelectionId>[1] & {
   claudeManagedAccounts?: readonly SwitchDestinationAccount[]
   codexManagedAccounts?: readonly SwitchDestinationAccount[]
   pausedAccounts?: PausedAccounts
+  automaticAccountSwitching?: boolean
+  automaticSwitchingToApiAccounts?: boolean
 }
 
 /** Whether another saved account could take over the host's, answered once per settings object:
@@ -27,7 +30,8 @@ export function createOtherSavedAccountCheck(
       answer = hasSwitchDestination(
         roster,
         hostSelectionId(provider, settings),
-        readPausedAccountIds(settings, provider)
+        readPausedAccountIds(settings, provider),
+        switchesToApiAccounts(settings)
       )
       answers.set(settings, answer)
     }

@@ -54,7 +54,8 @@ export function isCodexHostAccountBlocked(args: {
   if (
     accountId !== null &&
     (!account ||
-      switchDestinationBlock(account, readPausedAccountIds(settings, 'codex')) !== undefined ||
+      switchDestinationBlock(account, readPausedAccountIds(settings, 'codex'), true) !==
+        undefined ||
       (account.signedOutAt ?? -Infinity) >= account.lastAuthenticatedAt)
   ) {
     return true

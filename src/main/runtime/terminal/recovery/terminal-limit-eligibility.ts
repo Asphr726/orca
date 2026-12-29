@@ -14,7 +14,10 @@ import {
   usageRejectsLogin
 } from '../../../providers/accounts/next-account-resolution'
 import { normalizeProviderAccountOrder } from '../../../../shared/agent-accounts/provider-account-order'
-import { switchDestinationBlock } from '../../../../shared/agent-accounts/switch-destination'
+import {
+  switchDestinationBlock,
+  switchesToApiAccounts
+} from '../../../../shared/agent-accounts/switch-destination'
 import { readPausedAccountIds } from '../../../../shared/settings/paused-accounts'
 import { effectiveProviderCooldowns } from '../../../../shared/settings/account-fallback-cooldowns'
 import { STALE_THRESHOLD_MS as STALE } from '../../../rate-limits/service/service-types'
@@ -161,7 +164,7 @@ export function limitProjector(
         roster ?? [],
         settings.providerAccountOrder?.[lane]
       )) {
-        const block = switchDestinationBlock(account, paused)
+        const block = switchDestinationBlock(account, paused, switchesToApiAccounts(settings))
         if (account.id === selected || block === 'other-runtime' || block === 'api-provider') {
           continue
         }

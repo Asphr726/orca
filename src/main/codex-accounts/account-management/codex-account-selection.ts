@@ -39,6 +39,10 @@ import {
   type CodexAccountSelectionTarget
 } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
+import {
+  AUTOMATIC_API_SWITCH_OFF_MESSAGE,
+  switchesToApiAccounts
+} from '../../../shared/agent-accounts/switch-destination'
 
 type CodexAccountSelectionDependencies = {
   store: Store
@@ -182,7 +186,11 @@ export class CodexAccountSelection {
         throw new Error('That Codex account belongs to a different runtime.')
       }
       await assertApiProviderAccountReady('codex', account.managedHomePath, account)
-      if (beforeCommit) {
+      if (beforeCommit && account.apiProvider) {
+        if (!switchesToApiAccounts(this.dependencies.store.getSettings())) {
+          throw new Error(AUTOMATIC_API_SWITCH_OFF_MESSAGE)
+        }
+      } else if (beforeCommit) {
         const identity = this.dependencies.readIdentityFromHostHome(
           account.managedHomePath,
           account.id,

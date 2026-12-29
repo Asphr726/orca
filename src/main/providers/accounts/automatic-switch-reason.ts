@@ -27,6 +27,7 @@ export type AccountSwitchSettings = ReturnType<RuntimeStore['getSettings']> &
   Pick<
     AutomaticAccountSwitchSettings,
     | 'automaticAccountSwitching'
+    | 'automaticSwitchingToApiAccounts'
     | 'accountCooldowns'
     | 'accountFallbackCooldowns'
     | 'automaticAccountSwitchHandledCuts'
@@ -52,6 +53,7 @@ export function sameAutomaticSwitchSettings(
   }
   const shared =
     latest.automaticAccountSwitching === before.automaticAccountSwitching &&
+    latest.automaticSwitchingToApiAccounts === before.automaticSwitchingToApiAccounts &&
     automaticAccountSwitchAfter(latest, provider) ===
       automaticAccountSwitchAfter(before, provider) &&
     latest.accountCooldowns?.[provider] === before.accountCooldowns?.[provider] &&
@@ -167,11 +169,14 @@ export const pickAutomaticSwitchSkipReason = (flags: {
 export function otherHostAccountsSkipReason(
   accounts: readonly SwitchDestinationAccount[],
   activeId: string | null,
-  paused: ReadonlySet<string>
+  paused: ReadonlySet<string>,
+  apiAllowed = false
 ): 'no-other-account' | 'all-paused' | undefined {
-  return hasSwitchDestination(accounts, activeId, paused)
+  return hasSwitchDestination(accounts, activeId, paused, apiAllowed)
     ? undefined
-    : accounts.some((a) => a.id !== activeId && switchDestinationBlock(a, paused) === 'paused')
+    : accounts.some(
+          (a) => a.id !== activeId && switchDestinationBlock(a, paused, apiAllowed) === 'paused'
+        )
       ? 'all-paused'
       : 'no-other-account'
 }

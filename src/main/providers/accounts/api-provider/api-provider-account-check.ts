@@ -50,3 +50,11 @@ export async function assertApiProviderAccountReady(
     throw new ApiProviderAccountError('account-broken')
   }
 }
+
+export const isApiProviderAccountReady = (
+  ...args: Parameters<typeof assertApiProviderAccountReady>
+): Promise<boolean> =>
+  assertApiProviderAccountReady(...args).then(
+    () => true,
+    () => false
+  )

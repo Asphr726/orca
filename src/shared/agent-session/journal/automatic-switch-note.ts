@@ -5,6 +5,7 @@ import type { AgentJournalRenderItem } from './agent-session-journal-types'
 
 const AUTOMATIC_SWITCH_NOTE_PREFIX = 'automatic-switch:'
 const MOVED_TO_PREFIX = 'Moved to '
+const BILLED_SUFFIX = ' Usage is now billed by the provider.'
 
 export function automaticSwitchNoteClientMessageId(turnItemId: string): string {
   return `${AUTOMATIC_SWITCH_NOTE_PREFIX}${turnItemId}`
@@ -14,7 +15,11 @@ export function automaticSwitchMovedToSentence(accountLabel: string): string {
   return `${MOVED_TO_PREFIX}${accountLabel}.`
 }
 
-export type AutomaticSwitchMove = { from?: string; to: string }
+/** Adds that the account moved to is paid per use; `readAutomaticSwitchMove` reads it back. */
+export const withProviderBillingNote = (text: string, billed: boolean | undefined): string =>
+  billed ? `${text}${BILLED_SUFFIX}` : text
+
+export type AutomaticSwitchMove = { from?: string; to: string; billedByProvider?: true }
 
 // English only: hosts translate onward notes before writing them, so translated ones do not match.
 const ONWARD_MOVED = /^(.+) isn't signed in\. Switched to (.+)\.$/
@@ -31,11 +36,13 @@ export function readAutomaticSwitchMove(
   ) {
     return null
   }
-  if (text.startsWith(MOVED_TO_PREFIX) && text.endsWith('.')) {
-    return { to: text.slice(MOVED_TO_PREFIX.length, -1) }
+  const billed = text.endsWith(BILLED_SUFFIX) ? { billedByProvider: true as const } : {}
+  const move = billed.billedByProvider ? text.slice(0, -BILLED_SUFFIX.length) : text
+  if (move.startsWith(MOVED_TO_PREFIX) && move.endsWith('.')) {
+    return { to: move.slice(MOVED_TO_PREFIX.length, -1), ...billed }
   }
-  const onward = ONWARD_MOVED.exec(text)
-  return onward ? { from: onward[1], to: onward[2] } : null
+  const onward = ONWARD_MOVED.exec(move)
+  return onward ? { from: onward[1], to: onward[2], ...billed } : null
 }
 
 /** Turn item IDs whose usage-limit failure was folded into a "Moved to <account>." note. */
