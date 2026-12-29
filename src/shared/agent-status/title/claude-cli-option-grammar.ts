@@ -238,26 +238,3 @@ export const SESSION_SUBCOMMANDS: ReadonlyMap<string, SessionSubcommand> = new M
   // `--dry-run` and `--yes` skip or replace the interactive picker, so they stay unrecognized.
   ['import', { options: optionTable([HELP_OPTION]), operands: { min: 0, max: 1 } }]
 ])
-
-export const NON_SESSION_SUBCOMMANDS: ReadonlySet<string> = new Set([
-  'auth',
-  'auto-mode',
-  'doctor',
-  'gateway',
-  'install',
-  'kill',
-  'logs',
-  'mcp',
-  'plugin',
-  'plugins',
-  'purge',
-  'rc',
-  'remote-control',
-  'respawn',
-  'rm',
-  'setup-token',
-  'stop',
-  'ultrareview',
-  'update',
-  'upgrade'
-])

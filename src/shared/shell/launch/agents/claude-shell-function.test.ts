@@ -303,6 +303,14 @@ describe('an API provider account', () => {
       expect(typed(api, 'claude -p "a b"')).toBe(`[--settings][${routing}][-p][a b]`)
       expect(typed(api, 'claude -- --settings')).toBe(`[--settings][${routing}][--][--settings]`)
       expect(typed(api, 'claude --settings mine.json')).toBe('[--settings][mine.json]')
+      // Behind another argument Claude takes these words for a prompt, which is paid for.
+      expect(typed(api, 'claude logs abc')).toBe('[logs][abc]')
+      expect(typed(api, 'claude attach abc')).toBe('[attach][abc]')
+      expect(typed(api, 'claude later-subcommand abc')).toBe(
+        `[later-subcommand][--settings][${routing}][abc]`
+      )
+      expect(typed(api, 'claude "fix it"')).toBe(`[fix it][--settings][${routing}]`)
+      expect(typed(api, 'claude')).toBe(`[--settings][${routing}]`)
       expect(typed(login, 'claude -p "a b"')).toBe('[-p][a b]')
       expect(typed(login, 'claude -c', { CLAUDE_CONFIG_DIR: api })).toBe(
         `[--settings][${routing}][-c]`

@@ -11,6 +11,7 @@ import {
   tokenizeStartupCommand,
   type AgentStartupShell
 } from '#shared/agent-launch/startup/tui-agent-startup-shell'
+import { claudeSettingsPosition } from '#shared/agent-status/title/claude-cli-subcommands'
 import { claudeTerminalConfigDir } from '../../../mcp-servers/terminal/terminal-mcp-claude-adapters'
 import { resolveAgentCommandCwd } from '../../../mcp-servers/terminal/terminal-mcp-delivery'
 
@@ -41,6 +42,10 @@ export async function withClaudeApiProviderCommand(launch: {
     return command
   }
   const { tokens, spans } = parsed
+  const position = claudeSettingsPosition(tokens[head + 1])
+  if (position === null) {
+    return command
+  }
   const terminator = tokens.indexOf('--', head + 1)
   const end = terminator === -1 ? tokens.length : terminator
   const settings: { from: number; to: number; value: string }[] = []
@@ -72,7 +77,7 @@ export async function withClaudeApiProviderCommand(launch: {
   for (const { from, to } of settings.toReversed()) {
     rebuilt = rebuilt.slice(0, spans[from - 1].end) + rebuilt.slice(spans[to].end)
   }
-  const at = spans[head].end
+  const at = spans[head + position].end
   const quoted = routed.map((arg) => ` ${quoteStartupArg(arg, shell)}`).join('')
   return `${command.slice(0, slice.start)}${rebuilt.slice(0, at)}${quoted}${rebuilt.slice(at)}${command.slice(slice.end)}`
 }

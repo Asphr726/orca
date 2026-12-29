@@ -1,3 +1,4 @@
+import { CLAUDE_UNROUTED_SUBCOMMANDS } from '../../../agent-status/title/claude-cli-subcommands'
 import {
   ORCA_IMAGE_PROTOCOL_ENV,
   ORCA_IMAGE_PROTOCOL_VALUE
@@ -21,7 +22,7 @@ import { CLAUDE_API_PROVIDER_SETTINGS_FILE } from '../../../agent-accounts/claud
  * - WSL pointers start with `~/`, resolved against guest `$HOME`.
  * - `exec` + `unset -f`: keeps Claude leading the foreground group in bash (where `exec` only runs external binaries, not `command`) and avoids zsh function recursion or hijacking (`claude` or a user `env` such as grc).
  * - MSYS/Cygwin: exec Claude directly since exec of MSYS `env` orphans it from the pane tree; `command` (zsh: `posix_builtins`) turns a readonly error into the `env` fallback.
- * - `__orca_claude_routing`: an API provider account's routing must outrank project settings; a typed `--settings` is left alone.
+ * - `__orca_claude_routing`: an API provider account's routing must outrank project settings; a typed `--settings` is left alone. It never precedes a bare first word (see `claudeSettingsPosition`).
  * - `mkdir -p -m 700`: matches Orca's private credentials folder mode.
  */
 export function getPosixClaudeShellFunction(): string {
@@ -43,6 +44,7 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
     local __orca_arg __orca_file="$1/${CLAUDE_API_PROVIDER_SETTINGS_FILE}"
     __orca_claude_settings=
     shift; [ -f "$__orca_file" ] || return 0
+    case "\${1:-}" in ${CLAUDE_UNROUTED_SUBCOMMANDS.join('|')}) return 0 ;; esac
     for __orca_arg in "$@"; do
       case "$__orca_arg" in --) break ;; --settings|--settings=*) return 0 ;; esac
     done
@@ -57,7 +59,7 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
       __orca_claude_hook_plugin "\${CLAUDE_CONFIG_DIR:-}"
       if [ -n "$__orca_claude_plugins" ]; then local -x CLAUDE_CODE_PLUGIN_DIRS="$__orca_claude_plugins"; fi
       __orca_claude_routing "\${CLAUDE_CONFIG_DIR:-}" "$@"
-      [ -z "$__orca_claude_settings" ] || set -- --settings "$__orca_claude_settings" "$@"
+      [ -z "$__orca_claude_settings" ] || case "\${1:--}" in -*) set -- --settings "$__orca_claude_settings" "$@" ;; *) set -- "$1" --settings "$__orca_claude_settings" "\${@:2}" ;; esac
       command claude "$@"; return
     fi
     case "$__orca_claude_pointer" in '~/'*) __orca_claude_pointer="\${HOME:-}/\${__orca_claude_pointer#??}" ;; esac
@@ -67,7 +69,7 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
       __orca_claude_hook_plugin "$CLAUDE_CONFIG_DIR"
       if [ -n "$__orca_claude_plugins" ]; then local -x CLAUDE_CODE_PLUGIN_DIRS="$__orca_claude_plugins"; fi
       __orca_claude_routing "\${CLAUDE_CONFIG_DIR:-}" "$@"
-      [ -z "$__orca_claude_settings" ] || set -- --settings "$__orca_claude_settings" "$@"
+      [ -z "$__orca_claude_settings" ] || case "\${1:--}" in -*) set -- --settings "$__orca_claude_settings" "$@" ;; *) set -- "$1" --settings "$__orca_claude_settings" "\${@:2}" ;; esac
       command claude "$@"; return
     fi
     if [ -z "$__orca_claude_home" ] && [ -n "\${CLAUDE_CONFIG_DIR:-}" ] && [ -n "\${ORCA_CLAUDE_USER_CONFIG_DIR:-}" ]; then
@@ -83,7 +85,7 @@ if ! typeset -f claude >/dev/null 2>&1 && [[ -n "\${__orca_claude_binary:-}" && 
     case "$__orca_claude_home" in /*|[A-Za-z]:*) ;; *) return 1 ;; esac
     [ -d "$__orca_claude_home" ] || mkdir -p -m 700 -- "$__orca_claude_home" 2>/dev/null
     __orca_claude_routing "$__orca_claude_home" "$@"
-    [ -z "$__orca_claude_settings" ] || set -- --settings "$__orca_claude_settings" "$@"
+    [ -z "$__orca_claude_settings" ] || case "\${1:--}" in -*) set -- --settings "$__orca_claude_settings" "$@" ;; *) set -- "$1" --settings "$__orca_claude_settings" "\${@:2}" ;; esac
     ( case "\${OSTYPE:-}" in msys*|cygwin*) [ -z "\${ZSH_VERSION:-}" ] || setopt posix_builtins
         command unset CLAUDE_CODE_OAUTH_TOKEN 2>/dev/null &&
           command export CLAUDE_CONFIG_DIR="$__orca_claude_home" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$__orca_claude_home" 2>/dev/null &&
@@ -121,6 +123,7 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
   function __orca_claude_routing
     set -l file "$argv[1]/${CLAUDE_API_PROVIDER_SETTINGS_FILE}"
     test -f "$file"; or return 0
+    contains -- "$argv[2]" ${CLAUDE_UNROUTED_SUBCOMMANDS.join(' ')}; and return 0
     for arg in $argv[2..-1]
       string match -qr '^--$' -- "$arg"; and break
       string match -qr '^--settings(=|$)' -- "$arg"; and return 0
@@ -128,11 +131,17 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
     printf '%s\\n' --settings "$file"
   end
   function claude
+    set -l word
+    set -l rest $argv
+    if string match -qr '^[^-]' -- "$argv[1]"
+      set word "$argv[1]"
+      set -e rest[1]
+    end
     test "$${ORCA_IMAGE_PROTOCOL_ENV}" = '${ORCA_IMAGE_PROTOCOL_VALUE}'; and not set -q CLAUDE_CODE_FORCE_TERMINAL_IMAGES; and set -lx CLAUDE_CODE_FORCE_TERMINAL_IMAGES 1
     if test -z "$ORCA_CLAUDE_PROFILE_POINTER"
       set -l plugins (__orca_claude_hook_plugin "$CLAUDE_CONFIG_DIR")
       test -n "$plugins"; and set -lx CLAUDE_CODE_PLUGIN_DIRS "$plugins"
-      command claude (__orca_claude_routing "$CLAUDE_CONFIG_DIR" $argv) $argv
+      command claude $word (__orca_claude_routing "$CLAUDE_CONFIG_DIR" $argv) $rest
       return $status
     end
     set -l pointer (string replace -r '^~/' "$HOME/" -- "$ORCA_CLAUDE_PROFILE_POINTER")
@@ -142,7 +151,7 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
     if test -n "$CLAUDE_CONFIG_DIR"; and test "$CLAUDE_CONFIG_DIR" != "$ORCA_CLAUDE_INJECTED_CONFIG_DIR"; and begin; test -z "$own"; or test "$current" != "$own"; end
       set -l plugins (__orca_claude_hook_plugin "$CLAUDE_CONFIG_DIR")
       test -n "$plugins"; and set -lx CLAUDE_CODE_PLUGIN_DIRS "$plugins"
-      command claude (__orca_claude_routing "$CLAUDE_CONFIG_DIR" $argv) $argv
+      command claude $word (__orca_claude_routing "$CLAUDE_CONFIG_DIR" $argv) $rest
       return $status
     end
     if test -z "$profile"; and test -n "$CLAUDE_CONFIG_DIR"; and test -n "$ORCA_CLAUDE_USER_CONFIG_DIR"
@@ -161,7 +170,7 @@ if test "$__orca_claude_type" = file; and begin; test -n "$ORCA_CLAUDE_PROFILE_P
       return 1
     end
     test -d "$profile"; or mkdir -p -m 700 -- "$profile" 2>/dev/null
-    command env -u CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR="$profile" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$profile" claude (__orca_claude_routing "$profile" $argv) $argv
+    command env -u CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR="$profile" ORCA_CLAUDE_INJECTED_CONFIG_DIR="$profile" claude $word (__orca_claude_routing "$profile" $argv) $rest
   end
 end
 set -e __orca_claude_type
@@ -223,11 +232,12 @@ function Global:claude {
             $exe = "$dir/node_modules/@anthropic-ai/claude-code/bin/claude.exe", "$dir/claude.ps1" | Where-Object { [IO.File]::Exists($_) } | Select-Object -First 1
             if (!$exe) { throw "The claude batch file in $dir cuts multi-line prompts" }
         }
-        $routing = @()
-        if ($env:CLAUDE_CONFIG_DIR -and [IO.File]::Exists("$env:CLAUDE_CONFIG_DIR/${CLAUDE_API_PROVIDER_SETTINGS_FILE}") -and !(@($args) -cmatch '^--settings(=|$)')) {
+        $typed = $args
+        if ("$($args[0])" -cnotin '${CLAUDE_UNROUTED_SUBCOMMANDS.join("', '")}' -and $env:CLAUDE_CONFIG_DIR -and [IO.File]::Exists("$env:CLAUDE_CONFIG_DIR/${CLAUDE_API_PROVIDER_SETTINGS_FILE}") -and !(@($args) -cmatch '^--settings(=|$)')) {
             $routing = @('--settings', "$env:CLAUDE_CONFIG_DIR/${CLAUDE_API_PROVIDER_SETTINGS_FILE}")
+            $typed = if ("$($args[0])" -match '^[^-]') { @($args[0]) + $routing + @($args | Select-Object -Skip 1) } else { $routing + $args }
         }
-        $argv = @(__OrcaEscapeNativeArgs $exe ($routing + $args))
+        $argv = @(__OrcaEscapeNativeArgs $exe $typed)
         if ($MyInvocation.ExpectingInput) { $input | & $exe @argv } else { & $exe @argv }
         $global:LASTEXITCODE = $LASTEXITCODE
     } catch { $global:LASTEXITCODE = 1; Write-Error $_ -ea Continue }

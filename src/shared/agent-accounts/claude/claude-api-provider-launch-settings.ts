@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join, resolve } from 'node:path'
 import { isDefinitiveAbsence } from '../../errors/definitive-filesystem-absence'
 import { parseJsonWithoutByteOrderMark } from '../../text/byte-order-mark'
+import { claudeSettingsPosition } from '../../agent-status/title/claude-cli-subcommands'
 import { isPlainRecord } from '../../validation/plain-record'
 import { ApiProviderAccountError } from '../api-provider-account'
 import {
@@ -93,6 +94,10 @@ export function withClaudeApiProviderSettings<Argument = string>(
   if (!home || !routing) {
     return args
   }
+  const position = claudeSettingsPosition(args[0])
+  if (position === null) {
+    return args
+  }
   const kept: (Argument | string)[] = []
   let own: string | undefined
   for (let index = 0; index < args.length; index++) {
@@ -113,7 +118,7 @@ export function withClaudeApiProviderSettings<Argument = string>(
       kept.push(arg)
     }
   }
-  return ['--settings', mergedSettingsValue(own, home, routing, cwd), ...kept]
+  return kept.toSpliced(position, 0, '--settings', mergedSettingsValue(own, home, routing, cwd))
 }
 
 /** The same for the Agent SDK, where `settings` outranks the `--settings` in `extraArgs`. */

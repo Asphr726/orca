@@ -1,8 +1,8 @@
 /** Reads a Claude argv with the tables in `claude-cli-option-grammar`, the way the CLI assigns
  *  tokens, and fails safe to `unclassified` on anything the tables do not positively recognize. */
 
+import { NON_SESSION_SUBCOMMANDS } from './claude-cli-subcommands'
 import {
-  NON_SESSION_SUBCOMMANDS,
   ROOT_OPTIONS,
   SESSION_SUBCOMMANDS,
   type ClaudeArgvKind,
