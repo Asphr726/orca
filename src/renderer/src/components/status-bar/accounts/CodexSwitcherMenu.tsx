@@ -25,6 +25,9 @@ import { usageResetTimes } from '../../../../../shared/agent-usage/rate-limits/w
 import { AccountSwitchSection } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { useCodexSwitcherController } from './use-codex-switcher-controller'
+import { ApiProviderBadge } from '../../settings/accounts/api-provider/ApiProviderBadge'
+import { getApiProviderUsageReason } from '@/lib/provider-accounts/api-provider-account-copy'
+import { getApiAccountSelectElsewhereReason } from '../../settings/accounts/api-provider/api-provider-availability'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
 import { hostSystemDefaultUsageId } from '../../../../../shared/agent-accounts/host-system-default-usage'
@@ -126,6 +129,7 @@ function CodexSwitcherForOwner({
     // Why: sign-in spawns a local `codex login`, so a remote-owned account can't be re-authed from this desktop.
     const showSignInAction =
       !hasActiveRuntimeEnvironment &&
+      !target.apiProvider &&
       target.id !== null &&
       (target.active
         ? activeSignInRequired && canSignInLocally
@@ -142,44 +146,55 @@ function CodexSwitcherForOwner({
     inactiveUsage,
     showSignInAction,
     usageId
-  }: (typeof rows)[number]): React.JSX.Element => (
-    <AccountSwitchRowItem
-      label={target.name}
-      detail={target.detail}
-      active={target.active}
-      paused={
-        owner.wslHostDistro === null &&
-        target.runtimeTarget.runtime === 'host' &&
-        target.id !== null &&
-        ownerUsage.pausedAccounts?.codex?.has(target.id)
-      }
-      key={`${selectedGroup?.key}:${target.id ?? 'system'}`}
-      onSelect={(event) => {
-        // Why: keep the menu open so the follow-up "restart live Codex tabs" prompt stays in this interaction.
-        event.preventDefault()
-        if (!target.active) {
-          void handleSelectAccount(target.id, target.runtimeTarget)
+  }: (typeof rows)[number]): React.JSX.Element => {
+    const selectElsewhereReason =
+      target.apiProvider && !target.active
+        ? getApiAccountSelectElsewhereReason(hasActiveRuntimeEnvironment, t)
+        : null
+    return (
+      <AccountSwitchRowItem
+        label={target.name}
+        detail={selectElsewhereReason ?? target.detail}
+        badge={target.apiProvider ? <ApiProviderBadge /> : undefined}
+        active={target.active}
+        paused={
+          owner.wslHostDistro === null &&
+          target.runtimeTarget.runtime === 'host' &&
+          target.id !== null &&
+          ownerUsage.pausedAccounts?.codex?.has(target.id)
         }
-      }}
-      disabled={isBusy || target.active}
-      action={
-        showSignInAction ? (
-          <InlineUsageSignInAction
-            accountLabel={target.label}
-            isSigningIn={reauthenticatingAccountId === target.id}
-            disabled={isBusy}
-            onSignIn={() => {
-              if (target.id !== null) {
-                void handleSignInAccount(target.id, target.runtimeTarget)
-              }
-            }}
-          />
-        ) : undefined
-      }
-    >
-      {showSignInAction ? null : renderUsage(target.active, inactiveUsage, usageId)}
-    </AccountSwitchRowItem>
-  )
+        key={`${selectedGroup?.key}:${target.id ?? 'system'}`}
+        onSelect={(event) => {
+          // Why: keep the menu open so the follow-up "restart live Codex tabs" prompt stays in this interaction.
+          event.preventDefault()
+          if (!target.active) {
+            void handleSelectAccount(target.id, target.runtimeTarget)
+          }
+        }}
+        disabled={isBusy || target.active || selectElsewhereReason !== null}
+        action={
+          showSignInAction ? (
+            <InlineUsageSignInAction
+              accountLabel={target.label}
+              isSigningIn={reauthenticatingAccountId === target.id}
+              disabled={isBusy}
+              onSignIn={() => {
+                if (target.id !== null) {
+                  void handleSignInAccount(target.id, target.runtimeTarget)
+                }
+              }}
+            />
+          ) : undefined
+        }
+      >
+        {target.apiProvider ? (
+          <AccountUsageUnavailable reason={getApiProviderUsageReason(t)} />
+        ) : showSignInAction ? null : (
+          renderUsage(target.active, inactiveUsage, usageId)
+        )}
+      </AccountSwitchRowItem>
+    )
+  }
   function renderUsage(
     active: boolean,
     inactiveUsage: (typeof rows)[number]['inactiveUsage'],

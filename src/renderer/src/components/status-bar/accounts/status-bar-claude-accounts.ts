@@ -1,7 +1,10 @@
 import {
   getManagedAccountDisplayName,
-  getManagedAccountInlineLabel
+  getManagedAccountInlineLabel,
+  getManagedAccountPrimaryLabel
 } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { apiProviderSummary } from '../../../../../shared/agent-accounts/api-provider-account'
+import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
@@ -115,6 +118,27 @@ function getClaudeStatusAccountsForTarget(
   )
 }
 
+function claudeApiStatusTarget(
+  account: ClaudeStatusAccount,
+  apiProvider: NonNullable<ClaudeStatusAccount['apiProvider']>
+) {
+  const needsEdit = account.needsSignIn === true
+  return {
+    id: account.id,
+    usageAccountId: account.id,
+    usableAccountId: needsEdit ? null : account.id,
+    apiProvider,
+    label: getManagedAccountPrimaryLabel(account),
+    detail: [
+      needsEdit ? translate('accounts.apiProvider.needsEditing', 'Needs editing') : null,
+      apiProviderDetail(apiProvider)
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    ...(needsEdit ? { needsEdit: true, disabled: true } : {})
+  }
+}
+
 export function buildClaudeStatusSwitchGroups(
   state: ClaudeRateLimitAccountsState,
   currentTarget: CodexStatusRuntimeTarget,
@@ -139,6 +163,13 @@ export function buildClaudeStatusSwitchGroups(
         },
         ...identities.map(({ selected, representative, usable }) => {
           const account = selected ?? usable ?? representative
+          if (account.apiProvider) {
+            return {
+              ...claudeApiStatusTarget(account, account.apiProvider),
+              active: selected !== undefined,
+              runtimeTarget: target
+            }
+          }
           const signedOut = Boolean(account.needsSignIn || account.mismatchedLogin)
           const signInCopy = getClaudeStatusSignInCopy(account)
           const organization =
@@ -249,6 +280,7 @@ function getClaudeStatusAccountsFromSettings(
         return {
           id: account.id,
           email: account.email,
+          ...apiProviderSummary(account.apiProvider),
           ...(displayName ? { displayName } : {}),
           managedAuthRuntime: account.managedAuthRuntime ?? 'host',
           wslDistro: account.wslDistro ?? null,

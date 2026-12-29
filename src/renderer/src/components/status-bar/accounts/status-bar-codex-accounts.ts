@@ -7,6 +7,8 @@ import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-ac
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts/codex/codex-auth-errors'
 import { translate } from '@/i18n/i18n'
+import { apiProviderSummary } from '../../../../../shared/agent-accounts/api-provider-account'
+import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
 import {
   getCodexAccountDisplayDetail,
   getCodexAccountDisplayLabel
@@ -17,6 +19,7 @@ import {
   getCodexStatusWslKey,
   type CodexStatusRuntimeTarget,
   type CodexStatusSwitchGroup,
+  type CodexStatusSwitchTarget,
   type StatusSwitchGroupOptions
 } from './status-bar-runtime-targets'
 
@@ -103,6 +106,25 @@ function getCodexStatusAccountsForTarget(
   )
 }
 
+function codexAccountStatusNames(
+  account: CodexStatusAccount,
+  peers: CodexStatusAccount[]
+): Pick<CodexStatusSwitchTarget, 'label' | 'name' | 'detail' | 'apiProvider'> {
+  const name = getManagedAccountPrimaryLabel(account)
+  const { apiProvider } = account
+  if (apiProvider) {
+    return { label: name, name, detail: apiProviderDetail(apiProvider), apiProvider }
+  }
+  return {
+    label: getCodexAccountDisplayLabel(account, peers),
+    name,
+    detail:
+      [account.displayName ? account.email : null, getCodexAccountDisplayDetail(account, peers)]
+        .filter(Boolean)
+        .join(' · ') || null
+  }
+}
+
 export function buildCodexStatusSwitchGroups(
   state: CodexRateLimitAccountsState,
   currentTarget: CodexStatusRuntimeTarget,
@@ -131,16 +153,8 @@ export function buildCodexStatusSwitchGroups(
           runtimeTarget: target
         },
         ...accountsForTarget.map((account) => ({
+          ...codexAccountStatusNames(account, accountsForTarget),
           id: account.id,
-          label: getCodexAccountDisplayLabel(account, accountsForTarget),
-          name: getManagedAccountPrimaryLabel(account),
-          detail:
-            [
-              account.displayName ? account.email : null,
-              getCodexAccountDisplayDetail(account, accountsForTarget)
-            ]
-              .filter(Boolean)
-              .join(' · ') || null,
           active: account.id === activeId,
           runtimeTarget: target
         }))
@@ -215,6 +229,7 @@ function getCodexStatusAccountsFromSettings(
       .map((account) => ({
         id: account.id,
         email: account.email,
+        ...apiProviderSummary(account.apiProvider),
         ...withCodexDisplayName(settings, account.id),
         managedHomeRuntime: account.managedHomeRuntime ?? 'host',
         wslDistro: account.wslDistro ?? null,

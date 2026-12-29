@@ -1,3 +1,4 @@
+import { getProviderAccountInlineLabel } from '@/lib/provider-accounts/api-provider-account-copy'
 import { getManagedAccountInlineLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
@@ -203,6 +204,7 @@ export function resolveCodexRestartPromptAccountLabel(
     email: string
     displayName?: string
     workspaceLabel?: string | null
+    apiProvider?: unknown
   }[],
   accountId: string | null | undefined
 ): string {
@@ -212,6 +214,9 @@ export function resolveCodexRestartPromptAccountLabel(
   const account = accounts.find((entry) => entry.id === accountId)
   if (!account) {
     return translate('auto.lib.codex.session.restart.9f0b1c2d3e', 'Codex account')
+  }
+  if (account.apiProvider) {
+    return getProviderAccountInlineLabel(account)
   }
   const email = normalizeCodexAccountEmail(account.email)
   const sharesEmail = accounts.some(

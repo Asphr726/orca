@@ -1,3 +1,4 @@
+import { localizeApiProviderUsageReason } from '@/lib/provider-accounts/api-provider-account-copy'
 import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import type {
   ProviderRateLimits,
@@ -162,7 +163,7 @@ export function ProviderPanel({
         )}
         <div className={mutedClass}>
           {antigravityChatBillingSource(p.usageMetadata?.chatBilledMethod, t)?.detail ||
-            formatRateLimitUserFacingError(p.error, t) ||
+            localizeApiProviderUsageReason(formatRateLimitUserFacingError(p.error, t), t) ||
             t('auto.components.status.bar.tooltip.1292d4f2ee', 'Unavailable')}
         </div>
       </div>

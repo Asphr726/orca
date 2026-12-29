@@ -38,7 +38,15 @@ import {
 import { handleRunningClaudeSessionsAfterSwitchLazily } from '@/lib/provider-accounts/claude-account-switch-prompt'
 import { AccountRuntimeToggle } from '../composition/StatusBarAccountControls'
 import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
-import { isClaudeAccountNotChecked, renderClaudeRowUsage } from './AccountUsageGauge'
+import {
+  AccountUsageUnavailable,
+  isClaudeAccountNotChecked,
+  renderClaudeRowUsage
+} from './AccountUsageGauge'
+import { ApiProviderBadge } from '../../settings/accounts/api-provider/ApiProviderBadge'
+import { getApiProviderUsageReason } from '@/lib/provider-accounts/api-provider-account-copy'
+import { InlineApiAccountEditAction } from './InlineApiAccountEditAction'
+import { getApiAccountSelectElsewhereReason } from '../../settings/accounts/api-provider/api-provider-availability'
 import { AccountSwitchSection, AccountSwitchSignedOutHeading } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
@@ -250,12 +258,15 @@ export function ClaudeSwitcherForOwner({
     return runtimeTarget.kind === 'local' ? accountControl.button : null
   }
 
+  const paidSelectionElsewhere = getApiAccountSelectElsewhereReason(hasActiveRuntimeEnvironment, t)
   const rows = (selectedGroup?.targets ?? []).map((target) => ({
     // Why: accounts.selectClaude takes no runtime, so clearing a remote WSL slot would clear the host's.
     target:
       hasActiveRuntimeEnvironment && target.id === null && target.runtimeTarget.runtime === 'wsl'
         ? { ...target, disabled: true, detail: claudeRemoteWslDefaultUnavailableMessage() }
-        : target,
+        : paidSelectionElsewhere && target.apiProvider && !target.active
+          ? { ...target, disabled: true, needsEdit: false, detail: paidSelectionElsewhere }
+          : target,
     inactiveUsage: inactiveClaudeAccounts.find((a) => a.accountId === claudeRowUsageId(target)),
     // Why local only: the hidden sign-in runs on this device, not a remote server.
     signInId: target.needsSignIn && !hasActiveRuntimeEnvironment ? target.id : null
@@ -277,6 +288,7 @@ export function ClaudeSwitcherForOwner({
     <AccountSwitchRowItem
       label={target.label}
       detail={target.detail ?? target.hint}
+      badge={target.apiProvider ? <ApiProviderBadge /> : undefined}
       active={target.active}
       paused={
         owner.wslHostDistro === null &&
@@ -299,21 +311,25 @@ export function ClaudeSwitcherForOwner({
         isSwitching ||
         signingInId !== null ||
         target.active ||
-        (signInId === null && target.disabled)
+        (signInId === null && target.disabled && !target.needsEdit)
       }
       onSelect={(event) => {
         event.preventDefault()
         if (target.active) {
           return
         }
-        if (signInId) {
+        if (target.needsEdit) {
+          openAccountSettings()
+        } else if (signInId) {
           void handleSignIn(signInId)
         } else if (!target.active) {
           void handleSelectAccount(target.id, target.runtimeTarget)
         }
       }}
       action={
-        signInId ? (
+        target.needsEdit ? (
+          <InlineApiAccountEditAction accountLabel={target.label} onEdit={openAccountSettings} />
+        ) : signInId ? (
           <InlineUsageSignInAction
             accountLabel={target.label}
             isSigningIn={signingInId === signInId}
@@ -323,9 +339,11 @@ export function ClaudeSwitcherForOwner({
         ) : undefined
       }
     >
-      {target.needsSignIn && !target.usableAccountId
-        ? null
-        : renderClaudeRowUsage(target, inactiveUsage, liveActiveUsage, hasActiveRuntimeEnvironment)}
+      {target.apiProvider ? (
+        <AccountUsageUnavailable reason={getApiProviderUsageReason(t)} />
+      ) : target.needsSignIn && !target.usableAccountId ? null : (
+        renderClaudeRowUsage(target, inactiveUsage, liveActiveUsage, hasActiveRuntimeEnvironment)
+      )}
     </AccountSwitchRowItem>
   )
 
@@ -344,7 +362,8 @@ export function ClaudeSwitcherForOwner({
       accountStatus={
         claudeAccountCardSignIn({
           claude,
-          target: panelShowsActiveAccount ? activeTarget : undefined,
+          // An API account has no sign-in, whatever an earlier account's reading says.
+          target: panelShowsActiveAccount && !activeTarget?.apiProvider ? activeTarget : undefined,
           signingInId,
           disabled: isSwitching,
           onSignIn: (accountId) => {
@@ -357,9 +376,11 @@ export function ClaudeSwitcherForOwner({
             }
           }
         }) ??
-        (activeTarget?.needsSignIn ? (
+        (activeTarget?.needsSignIn || activeTarget?.needsEdit ? (
           <div role="status" className="font-medium">
-            {t('auto.components.status.bar.StatusBar.signedOutAccounts', 'Signed out')}
+            {activeTarget.needsEdit
+              ? t('accounts.apiProvider.needsEditing', 'Needs editing')
+              : t('auto.components.status.bar.StatusBar.signedOutAccounts', 'Signed out')}
           </div>
         ) : undefined)
       }

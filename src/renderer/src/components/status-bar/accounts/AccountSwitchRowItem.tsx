@@ -11,6 +11,7 @@ export function AccountSwitchRowItem({
   detail,
   active,
   paused = false,
+  badge,
   children,
   action,
   className,
@@ -23,6 +24,8 @@ export function AccountSwitchRowItem({
   detail?: string | null
   active: boolean
   paused?: boolean
+  /** A short tag after the name, such as an API account's. */
+  badge?: React.ReactNode
   /** Usage shown in the fixed-width right column so rows line up. */
   children?: React.ReactNode
   /** Rendered beside the item, not inside it, so its own menu item stays separately focusable. */
@@ -68,6 +71,7 @@ export function AccountSwitchRowItem({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className={cn('min-w-0 truncate', paused && 'opacity-60')}>{label}</span>
+            {badge}
             {paused ? <PausedAccountBadge keyboardOpen={keyboardFocused} /> : null}
           </span>
           {detail ? (
