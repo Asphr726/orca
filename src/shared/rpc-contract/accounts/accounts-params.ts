@@ -49,7 +49,9 @@ export const SelectAccountParams = lazyZodSchema(() =>
   z.object({
     accountId: z
       .union([z.string().min(1, 'Missing accountId'), z.null()])
-      .transform((v) => (v === null ? null : v))
+      .transform((v) => (v === null ? null : v)),
+    // The person paying agreed to an account its API provider bills; older hosts have none.
+    allowBilled: z.literal(true).optional()
   })
 )
 

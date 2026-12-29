@@ -45,11 +45,12 @@ export const ACCOUNT_COMMAND_SPECS: CommandSpec[] = [
     summary: 'Select the account new agent launches use on this Orca host',
     rootHelp: { section: 'Accounts', summary: 'Select the account new agent launches use' },
     usage:
-      'orca account select --agent claude|codex|opencode|devin|antigravity --account <id|email|label|system> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'agent', 'account'],
+      'orca account select --agent claude|codex|opencode|devin|antigravity --account <id|email|label|system> [--allow-billed] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'agent', 'account', 'allow-billed'],
     notes: [
       "--account takes an id, email or label from `orca account list`, or `system` for the provider's own sign-in. An email shared by several accounts is refused; pass the id.",
-      'The selection applies to agents launched on this host after it, like the status-bar account switcher. Antigravity has no `system` default.'
+      'The selection applies to agents launched on this host after it, like the status-bar account switcher. Antigravity has no `system` default.',
+      'An account that its API provider bills for every use (an API key account in Orca Settings > AI Provider Accounts) is refused without --allow-billed. Agents: ask the user before passing it.'
     ],
     examples: [
       'orca account select --agent claude --account me@work.example',

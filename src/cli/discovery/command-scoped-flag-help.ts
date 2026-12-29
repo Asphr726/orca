@@ -200,6 +200,10 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'automations watch-pr': {
     for: '--for <length>         Deadline this long from now, like 45m, 2h or 1h30m, up to a year (default 2h; not with --by)'
   },
+  'account select': {
+    'allow-billed':
+      '--allow-billed         Select an account that its API provider bills for every use'
+  },
   'worktree rm': {
     force:
       '--force                Remove anyway: discards uncommitted and untracked files and unpushed submodule work, deletes a folder Git no longer tracks, and continues even if Orca cannot prove that stopped terminals and agent sessions exited; does not force branch deletion',

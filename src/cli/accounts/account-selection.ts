@@ -42,13 +42,16 @@ type ClaudeCodexSnapshot = {
   codex: CodexRateLimitAccountsState
 }
 
-function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
+/** The host refuses an account that its API provider bills without this. */
+const billedConsent = ({ flags }: HandlerContext): { allowBilled?: true } =>
+  flags.get('allow-billed') === true ? { allowBilled: true } : {}
+
+function claudeAccounts(ctx: HandlerContext): ProviderAccounts {
+  const { client, json } = ctx
   const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
-  const print = async (method: string, accountId: string | null) =>
-    printResult(
-      await client.call<ClaudeRateLimitAccountsState>(method, { accountId }),
-      json,
-      (state) => formatAccountsBlock('Claude', state)
+  const print = async (method: string, params: { accountId: string | null; allowBilled?: true }) =>
+    printResult(await client.call<ClaudeRateLimitAccountsState>(method, params), json, (state) =>
+      formatAccountsBlock('Claude', state)
     )
   return {
     label: 'Claude',
@@ -60,12 +63,13 @@ function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
         formatAccountsBlock('Claude', state)
       )
     },
-    select: (accountId) => print('accounts.selectClaude', accountId),
-    remove: (accountId) => print('accounts.removeClaude', accountId)
+    select: (accountId) => print('accounts.selectClaude', { accountId, ...billedConsent(ctx) }),
+    remove: (accountId) => print('accounts.removeClaude', { accountId })
   }
 }
 
-function codexAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts {
+function codexAccounts(ctx: HandlerContext): ProviderAccounts {
+  const { client, cwd, json } = ctx
   const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
   const format = (state: CodexRateLimitAccountsState) => formatAccountsBlock('Codex', state)
   const wslTarget = getWslAccountTarget(cwd)
@@ -83,9 +87,13 @@ function codexAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts 
         wslTarget
           ? await client.call<CodexRateLimitAccountsState>('accounts.selectCodexForTarget', {
               accountId,
+              ...billedConsent(ctx),
               target: wslTarget
             })
-          : await client.call<CodexRateLimitAccountsState>('accounts.selectCodex', { accountId }),
+          : await client.call<CodexRateLimitAccountsState>('accounts.selectCodex', {
+              accountId,
+              ...billedConsent(ctx)
+            }),
         json,
         format
       ),

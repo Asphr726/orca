@@ -204,10 +204,10 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     ...notShared('accounts-admin'),
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: SelectClaudeAccountParams,
-    handler: async ({ accountId, ...options }, ctx) => {
+    handler: async ({ accountId, allowBilled, ...options }, ctx) => {
       // An answer to Ask selects nothing.
       if (!options.answersAsk) {
-        refusePaidAccountSelection(ctx, 'claude', accountId)
+        refusePaidAccountSelection(ctx, 'claude', { accountId, allowBilled })
       }
       return ctx.runtime.selectClaudeAccount(accountId, options)
     }
@@ -218,7 +218,7 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: SelectAccountParams,
     handler: async (params, ctx) => {
-      refusePaidAccountSelection(ctx, 'codex', params.accountId)
+      refusePaidAccountSelection(ctx, 'codex', params)
       return ctx.runtime.selectCodexAccount(params.accountId)
     }
   }),
@@ -229,7 +229,7 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     callers: { phone: 'paired-desktop', teammate: 'refused' },
     params: SelectCodexAccountForTargetParams,
     handler: async (params, ctx) => {
-      refusePaidAccountSelection(ctx, 'codex', params.accountId)
+      refusePaidAccountSelection(ctx, 'codex', params)
       return ctx.runtime.selectCodexAccountForTarget(params.accountId, params.target)
     }
   }),

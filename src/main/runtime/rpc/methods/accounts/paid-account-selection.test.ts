@@ -8,7 +8,12 @@ const settings = {
   codexManagedAccounts: [{ id: 'paid', apiProvider }, { id: 'plan' }]
 }
 
-function select(name: string, accountId: string, clientKind: 'mobile' | 'runtime' | undefined) {
+function select(
+  name: string,
+  accountId: string,
+  clientKind: 'mobile' | 'runtime' | undefined,
+  allowBilled?: true
+) {
   const method = eraseRpcMethods(ACCOUNT_METHODS).find((entry) => entry.name === name)
   if (!method || 'stream' in method) {
     throw new Error(`Expected unary RPC method ${name}`)
@@ -20,23 +25,27 @@ function select(name: string, accountId: string, clientKind: 'mobile' | 'runtime
     selectCodexAccount: selected,
     selectCodexAccountForTarget: selected
   }
-  const params = { accountId, target: { runtime: 'host' } }
+  const params = { accountId, allowBilled, target: { runtime: 'host' } }
   // eslint-disable-next-line typescript-eslint/consistent-type-assertions -- SAFETY: the three handlers read only these members.
   return method.handler(params, { clientKind, runtime } as unknown as RpcContext)
 }
 
 describe('selecting an account that its API provider bills', () => {
-  // Security: a phone cannot show that use is billed, so it must not start paid use.
+  // Security: a phone cannot show that use is billed, and an agent can run the CLI.
   it.each(['accounts.selectClaude', 'accounts.selectCodex', 'accounts.selectCodexForTarget'])(
-    '%s refuses it to a paired client and leaves the desktop and subscriptions alone',
+    '%s refuses it to a paired client, and to the CLI without consent',
     async (name) => {
       for (const clientKind of ['mobile', 'runtime'] as const) {
-        await expect(select(name, 'paid', clientKind)).rejects.toThrow(
-          'This account is billed by its API provider.'
-        )
+        for (const consent of [undefined, true] as const) {
+          await expect(select(name, 'paid', clientKind, consent)).rejects.toMatchObject({
+            data: { apiProviderRefusal: 'paid-account-remote' }
+          })
+        }
         await expect(select(name, 'plan', clientKind)).resolves.toEqual({ selected: 'plan' })
       }
-      await expect(select(name, 'paid', undefined)).resolves.toEqual({ selected: 'paid' })
+      await expect(select(name, 'paid', undefined)).rejects.toThrow('--allow-billed')
+      await expect(select(name, 'plan', undefined)).resolves.toEqual({ selected: 'plan' })
+      await expect(select(name, 'paid', undefined, true)).resolves.toEqual({ selected: 'paid' })
     }
   )
 })
