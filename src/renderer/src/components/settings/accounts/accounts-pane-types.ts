@@ -18,8 +18,11 @@ import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-
 import type { LocalAccountRuntime } from '../../../lib/provider-accounts/account-runtime-label'
 import type { AutomaticAccountSwitchProvider } from '../../../../../shared/settings/host-owned-settings'
 import type { AccountsPaneOrder } from './accounts-pane-order'
+import type { ApiProviderAccountsControl } from './api-provider/use-api-provider-accounts'
 
 export type AccountsPanePaused = {
+  /** Whether automatic switching may move work onto an API account. */
+  apiAccountsIncluded?: boolean
   isPaused: (provider: AutomaticAccountSwitchProvider, id: string) => boolean
   toggle: (provider: AutomaticAccountSwitchProvider, id: string) => void
 }
@@ -114,6 +117,7 @@ export type ClaudeAccountActionRunner = (
 export type AccountsPaneSectionModel = {
   settings: GlobalSettings
   accountOrder?: AccountsPaneOrder
+  apiAccounts?: ApiProviderAccountsControl
   pausedAccounts?: AccountsPanePaused
   /** Host whose accounts the pane lists and mutates. */
   accountOwner: RuntimeClientTarget

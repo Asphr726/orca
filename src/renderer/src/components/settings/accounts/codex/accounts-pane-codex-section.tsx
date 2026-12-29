@@ -44,6 +44,8 @@ function CodexAccounts({
     return [
       account.email,
       account.displayName,
+      account.apiProvider?.baseUrl,
+      account.apiProvider?.model,
       account.workspaceLabel,
       account.id,
       plan,

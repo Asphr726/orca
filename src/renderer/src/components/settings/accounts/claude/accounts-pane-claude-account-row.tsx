@@ -16,6 +16,8 @@ import { AccountCard, AccountCardTag } from '../account-card'
 import { AccountCardUsage, AccountUsageDetails } from '../account-card-usage'
 import { getObservedAccountUsage } from '../../../../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { getObservedAccountPlan } from '@/lib/provider-accounts/observed-account-plans'
+import { apiProviderAccountCardParts } from '../api-provider/api-provider-account-card-parts'
+import { getApiAccountSelectElsewhereReason } from '../api-provider/api-provider-availability'
 
 export function renderClaudeAccountRow(
   account: ClaudeRateLimitAccountsState['accounts'][number],
@@ -89,19 +91,68 @@ export function renderClaudeAccountRow(
     )
 
   const needsSignIn = account.needsSignIn === true
-  const selectAccount = needsSignIn
-    ? undefined
-    : () => {
-        void runClaudeAccountAction(
-          `select:${account.id}`,
-          () =>
-            selectClaudeProviderAccount(accountOwner, {
-              accountId: account.id,
-              ...accountRuntimeView
-            }),
-          accountRuntimeView
-        )
-      }
+  const selectElsewhereReason =
+    account.apiProvider && !isActive
+      ? getApiAccountSelectElsewhereReason(isRemoteAccountScope, t)
+      : null
+  const selectAccount =
+    needsSignIn || selectElsewhereReason
+      ? undefined
+      : () => {
+          void runClaudeAccountAction(
+            `select:${account.id}`,
+            () =>
+              selectClaudeProviderAccount(accountOwner, {
+                accountId: account.id,
+                ...accountRuntimeView
+              }),
+            accountRuntimeView
+          )
+        }
+
+  const runtimeTag =
+    accountRuntimeView.runtime === 'wsl' ? (
+      <AccountCardTag tone="runtime">{copy.runtimeLabel}</AccountCardTag>
+    ) : undefined
+  const menu = {
+    accountLabel: copy.menuLabel,
+    reapply:
+      isActive && selectAccount
+        ? { disabled: isBusy || isEditing, onSelect: selectAccount }
+        : undefined,
+    rename: {
+      disabled: isRemoving,
+      pending: isRenaming,
+      onRename: () => setRenameTarget(renameTargetFor('claude', account, accountRuntimeView))
+    },
+    pause: pauseControl
+      ? {
+          paused: isPaused,
+          disabled: isRemoving,
+          onToggle: () => pauseControl.toggle('claude', account.id)
+        }
+      : undefined,
+    remove: {
+      label: t('accounts.rowMenu.remove', 'Remove…'),
+      disabled: isBusy,
+      onRemove: () => setRemoveClaudeTarget({ id: account.id, runtime: accountRuntimeView })
+    }
+  }
+  const api = account.apiProvider
+    ? apiProviderAccountCardParts({
+        provider: 'claude',
+        accountId: account.id,
+        apiProvider: account.apiProvider,
+        broken: needsSignIn,
+        disabled: isBusy,
+        identity: copy.identity,
+        control: model.apiAccounts,
+        menu,
+        runtimeTag,
+        selectElsewhereReason,
+        t
+      })
+    : null
 
   return (
     <AccountCard
@@ -130,11 +181,7 @@ export function renderClaudeAccountRow(
       stackActions={needsSignIn}
       label={copy.identity}
       selecting={claudeAction === `select:${account.id}`}
-      tags={
-        accountRuntimeView.runtime === 'wsl' ? (
-          <AccountCardTag tone="runtime">{copy.runtimeLabel}</AccountCardTag>
-        ) : undefined
-      }
+      tags={runtimeTag}
       active={isActive}
       paused={isPaused}
       editing={isEditing}
@@ -195,34 +242,11 @@ export function renderClaudeAccountRow(
                 }
               : undefined
           }
-          menu={{
-            accountLabel: copy.menuLabel,
-            reapply:
-              isActive && selectAccount
-                ? { disabled: isBusy || isEditing, onSelect: selectAccount }
-                : undefined,
-            rename: {
-              disabled: isRemoving,
-              pending: isRenaming,
-              onRename: () =>
-                setRenameTarget(renameTargetFor('claude', account, accountRuntimeView))
-            },
-            pause: pauseControl
-              ? {
-                  paused: isPaused,
-                  disabled: isRemoving,
-                  onToggle: () => pauseControl.toggle('claude', account.id)
-                }
-              : undefined,
-            remove: {
-              label: t('accounts.rowMenu.remove', 'Remove…'),
-              disabled: isBusy,
-              onRemove: () => setRemoveClaudeTarget({ id: account.id, runtime: accountRuntimeView })
-            }
-          }}
+          menu={menu}
           t={t}
         />
       }
+      {...api}
     />
   )
 }

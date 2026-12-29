@@ -18,6 +18,8 @@ import { codexAccountRowCopy } from './codex-account-row-copy'
 import { codexAccountSignInState } from './codex-account-sign-in-state'
 import { CodexAccountRowActions } from './codex-account-row-actions'
 import { getObservedCodexAccountPlan } from '@/lib/provider-accounts/observed-account-plans'
+import { apiProviderAccountCardParts } from '../api-provider/api-provider-account-card-parts'
+import { getApiAccountSelectElsewhereReason } from '../api-provider/api-provider-availability'
 
 export function renderCodexAccountRow(
   account: CodexRateLimitAccountsState['accounts'][number],
@@ -52,25 +54,29 @@ export function renderCodexAccountRow(
     accountVisibilityOptions
   )
   // Desktop rate-limit polls cannot describe remote-owned account auth.
-  const accountAuthWarning = isRemoteAccountScope
-    ? null
-    : getCodexAccountAuthWarning({
-        limits: codexRateLimits,
-        target: codexRateLimitTarget,
-        runtime: accountRuntime,
-        activeAccountId: activeCodexAccountId,
-        accountId: account.id
-      })
+  const accountAuthWarning =
+    isRemoteAccountScope || account.apiProvider
+      ? null
+      : getCodexAccountAuthWarning({
+          limits: codexRateLimits,
+          target: codexRateLimitTarget,
+          runtime: accountRuntime,
+          activeAccountId: activeCodexAccountId,
+          accountId: account.id
+        })
   const needsReauthentication = Boolean(accountAuthWarning)
   const accountRuntimeView = getProviderAccountRuntime(account)
   const pauseControl = accountRuntimeView.runtime === 'host' ? model.pausedAccounts : undefined
   const isPaused = pauseControl?.isPaused('codex', account.id) === true
   const { signedOut, needsSignIn, canSelect, reading } = codexAccountSignInState({
     needsReauthentication,
-    usage: getObservedAccountUsage(codexAccountUsage, {
-      accountId: account.id,
-      ...accountRuntimeView
-    }),
+    // An API account has no login to lose and no quota to read.
+    usage: account.apiProvider
+      ? null
+      : getObservedAccountUsage(codexAccountUsage, {
+          accountId: account.id,
+          ...accountRuntimeView
+        }),
     lastAuthenticatedAt: account.lastAuthenticatedAt
   })
   const signedOutLabel = signedOut ? t('accounts.codex.usageSignInLabel', 'Signed out') : undefined
@@ -113,19 +119,69 @@ export function renderCodexAccountRow(
       accountRuntimeView
     )
 
-  const selectAccount = canSelect
-    ? () => {
-        void runCodexAccountAction(
-          `select:${account.id}`,
-          () =>
-            selectCodexProviderAccount(accountOwner, {
-              accountId: account.id,
-              ...accountRuntimeView
-            }),
-          accountRuntimeView
-        )
-      }
-    : undefined
+  const selectElsewhereReason =
+    account.apiProvider && !isActive
+      ? getApiAccountSelectElsewhereReason(isRemoteAccountScope, t)
+      : null
+  const selectAccount =
+    canSelect && !selectElsewhereReason
+      ? () => {
+          void runCodexAccountAction(
+            `select:${account.id}`,
+            () =>
+              selectCodexProviderAccount(accountOwner, {
+                accountId: account.id,
+                ...accountRuntimeView
+              }),
+            accountRuntimeView
+          )
+        }
+      : undefined
+
+  const runtimeTag =
+    accountRuntimeView.runtime === 'wsl' ? (
+      <AccountCardTag tone="runtime">{copy.runtimeLabel}</AccountCardTag>
+    ) : null
+  const menu = {
+    accountLabel: copy.menuLabel,
+    reapply:
+      isActive && selectAccount
+        ? { disabled: isBusy || isEditing, onSelect: selectAccount }
+        : undefined,
+    rename: {
+      disabled: isRemoving,
+      pending: isRenaming,
+      onRename: () => setRenameTarget(renameTargetFor('codex', account, accountRuntimeView))
+    },
+    pause: pauseControl
+      ? {
+          paused: isPaused,
+          disabled: isRemoving,
+          onToggle: () => pauseControl.toggle('codex', account.id)
+        }
+      : undefined,
+    remove: {
+      label: t('accounts.rowMenu.remove', 'Remove…'),
+      disabled: isBusy,
+      onRemove: () => setRemoveCodexTarget({ id: account.id, runtime: accountRuntimeView })
+    }
+  }
+  const api = account.apiProvider
+    ? apiProviderAccountCardParts({
+        provider: 'codex',
+        accountId: account.id,
+        apiProvider: account.apiProvider,
+        // The host reports no broken state for Codex; selecting or launching says so instead.
+        broken: false,
+        disabled: isBusy,
+        identity: copy.identity,
+        control: model.apiAccounts,
+        menu,
+        runtimeTag,
+        selectElsewhereReason,
+        t
+      })
+    : null
 
   return (
     <AccountCard
@@ -153,9 +209,7 @@ export function renderCodexAccountRow(
       selecting={codexAction === `select:${account.id}`}
       tags={
         <>
-          {accountRuntimeView.runtime === 'wsl' ? (
-            <AccountCardTag tone="runtime">{copy.runtimeLabel}</AccountCardTag>
-          ) : null}
+          {runtimeTag}
           {signedOutLabel ? (
             <AccountCardTag tone="attention">{signedOutLabel}</AccountCardTag>
           ) : null}
@@ -206,33 +260,11 @@ export function renderCodexAccountRow(
             pending: isReauthing,
             onSignIn: () => void reauthenticate()
           }}
-          menu={{
-            accountLabel: copy.menuLabel,
-            reapply:
-              isActive && selectAccount
-                ? { disabled: isBusy || isEditing, onSelect: selectAccount }
-                : undefined,
-            rename: {
-              disabled: isRemoving,
-              pending: isRenaming,
-              onRename: () => setRenameTarget(renameTargetFor('codex', account, accountRuntimeView))
-            },
-            pause: pauseControl
-              ? {
-                  paused: isPaused,
-                  disabled: isRemoving,
-                  onToggle: () => pauseControl.toggle('codex', account.id)
-                }
-              : undefined,
-            remove: {
-              label: t('accounts.rowMenu.remove', 'Remove…'),
-              disabled: isBusy,
-              onRemove: () => setRemoveCodexTarget({ id: account.id, runtime: accountRuntimeView })
-            }
-          }}
+          menu={menu}
           t={t}
         />
       }
+      {...api}
     />
   )
 }

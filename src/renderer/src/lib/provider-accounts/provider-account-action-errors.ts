@@ -13,6 +13,7 @@ import { accountSignInMessageText } from '@/lib/host-copy/account-sign-in-host-c
 import { claudeHostCopyText } from '@/lib/host-copy/claude-host-copy-text'
 import { translate } from '@/i18n/i18n'
 import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
+import { apiProviderRefusalText } from './api-provider-account-copy'
 
 // Electron IPC keeps only the English of HOST_COPY's claudeLoginAlreadyUsed and claudeLoginMismatch.
 const CLAUDE_LOGIN_ALREADY_USED =
@@ -60,7 +61,7 @@ export function getCodexAccountErrorDescription(error: unknown): string {
   const normalizedMessage = message.toLowerCase()
 
   // Normalize expected auth failures into actionable guidance without Electron wrappers or raw upstream wording.
-  const signInText = codexSignInFailureText(message)
+  const signInText = apiProviderRefusalText(message) ?? codexSignInFailureText(message)
   if (signInText) {
     return signInText
   }
@@ -138,7 +139,11 @@ export function getClaudeAccountErrorDescription(error: unknown): string {
     .replace(/^Error invoking remote method 'claudeAccounts:[^']+':\s*/i, '')
     .replace(/^Error:\s*/i, '')
     .trim()
-  return claudeSignInRefusalText(message || CLAUDE_SIGN_IN_FAILED_MESSAGE) ?? message
+  return (
+    apiProviderRefusalText(message) ??
+    claudeSignInRefusalText(message || CLAUDE_SIGN_IN_FAILED_MESSAGE) ??
+    message
+  )
 }
 
 /** Onboarding keeps its compact IPC text; known sign-in messages take their localized copy. */

@@ -1,5 +1,7 @@
 {
   "keys": [
+    "accounts.apiProvider.claudeRemove",
+    "accounts.apiProvider.codexRemove",
     "accounts.directory.loadError",
     "accounts.managedData.add",
     "accounts.managedData.cancel",

@@ -49,6 +49,8 @@ function ClaudeAccounts({
     return [
       account.email,
       account.displayName,
+      account.apiProvider?.baseUrl,
+      account.apiProvider?.model,
       getClaudeAccountOrganizationLabel(account, t),
       plan,
       getClaudeAccountRuntimeLabel(account, accountRuntime.label)

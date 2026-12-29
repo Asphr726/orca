@@ -6,6 +6,7 @@ import {
   getClaudeAccountOrganizationLabel
 } from '@/lib/provider-accounts/claude-account-label'
 import { getProviderAccountRuntime } from '../../../provider-accounts/provider-account-visibility'
+import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
 import {
   formatLastSignedIn,
   getClaudeAccountRuntimeLabel,
@@ -30,34 +31,43 @@ export function claudeAccountRowCopy({
   const isWsl = getProviderAccountRuntime(account).runtime === 'wsl'
   const name = getManagedAccountPrimaryLabel(account)
   // A named row keeps its sign-in email visible, most of all when it needs signing in.
-  const namedEmail = account.displayName ? account.email : null
+  const namedEmail = account.displayName && !account.apiProvider ? account.email : null
   const organization = getClaudeAccountOrganizationLabel(account, t)
   const runtimeLabel = getClaudeAccountRuntimeLabel(account, scopeRuntimeLabel)
   const mismatchedLogin = account.mismatchedLogin
     ? formatClaudeMismatchedLogin(account.mismatchedLogin, t)
     : null
+  const apiDetail = account.apiProvider ? apiProviderDetail(account.apiProvider) : null
   const status = mismatchedLogin
     ? t(
         'accounts.claude.signedInAsOther',
         'Signed in as {{value0}} instead. Sign in again to use this account',
         { value0: mismatchedLogin }
       )
-    : account.needsSignIn
-      ? t('accounts.claude.signInRequired', 'Sign in again to use this account')
-      : plan
+    : account.apiProvider
+      ? account.needsSignIn
+        ? t(
+            'accounts.apiProvider.brokenHint',
+            'Missing its key or configuration. Edit and save it again.'
+          )
+        : null
+      : account.needsSignIn
+        ? t('accounts.claude.signInRequired', 'Sign in again to use this account')
+        : plan
   const identity = joinAccountDetails([
     'Claude',
     name,
     namedEmail,
     organization,
+    apiDetail,
     isRemoteScope && isWsl ? scopeRuntimeLabel : null,
     runtimeLabel
   ])
   return {
     name,
-    subtitle: joinAccountDetails([namedEmail, organization, status]),
+    subtitle: joinAccountDetails([namedEmail, organization, apiDetail, status]),
     identity,
-    menuLabel: account.displayName || isWsl || organization ? identity : name,
+    menuLabel: account.displayName || isWsl || organization || apiDetail ? identity : name,
     runtimeLabel,
     mismatchedLogin,
     lastSignedIn: formatLastSignedIn(account.lastAuthenticatedAt, t, intlLocale)

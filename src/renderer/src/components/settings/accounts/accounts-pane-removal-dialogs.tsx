@@ -14,14 +14,28 @@ import {
   DialogTitle
 } from '../../ui/dialog'
 import type { AccountsPaneSectionModel, RemoveAccountTarget } from './accounts-pane-types'
-import { getManagedAccountInlineLabel } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { getProviderAccountInlineLabel } from '@/lib/provider-accounts/api-provider-account-copy'
+
+type RemovableAccount = {
+  id: string
+  email: string
+  displayName?: string
+  apiProvider?: unknown
+}
+
+function removalAccount(
+  accounts: readonly RemovableAccount[],
+  target: RemoveAccountTarget | null
+): RemovableAccount | undefined {
+  return target ? accounts.find((entry) => entry.id === target.id) : undefined
+}
 
 function removalAccountLabel(
-  accounts: readonly { id: string; email: string; displayName?: string }[],
+  accounts: readonly RemovableAccount[],
   target: RemoveAccountTarget | null
 ): string {
-  const account = target ? accounts.find((entry) => entry.id === target.id) : undefined
-  return account ? getManagedAccountInlineLabel(account) : ''
+  const account = removalAccount(accounts, target)
+  return account ? getProviderAccountInlineLabel(account) : ''
 }
 
 export function renderAccountsRemovalDialogs(
@@ -55,11 +69,17 @@ export function renderAccountsRemovalDialogs(
               <span className="block font-medium text-foreground">
                 {removalAccountLabel(codexAccounts.accounts, removeCodexTarget)}
               </span>
-              {t(
-                'settings.accounts.codexRemoveHome',
-                "Orca deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
-                { host: accountRuntimeSentenceLabel }
-              )}
+              {removalAccount(codexAccounts.accounts, removeCodexTarget)?.apiProvider
+                ? t(
+                    'accounts.apiProvider.codexRemove',
+                    "Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )
+                : t(
+                    'settings.accounts.codexRemoveHome',
+                    "Orca deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -99,11 +119,17 @@ export function renderAccountsRemovalDialogs(
               <span className="block font-medium text-foreground">
                 {removalAccountLabel(claudeAccounts.accounts, removeClaudeTarget)}
               </span>
-              {t(
-                'settings.accounts.claudeRemoveProfile',
-                "Orca deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
-                { host: accountRuntimeSentenceLabel }
-              )}
+              {removalAccount(claudeAccounts.accounts, removeClaudeTarget)?.apiProvider
+                ? t(
+                    'accounts.apiProvider.claudeRemove',
+                    "Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )
+                : t(
+                    'settings.accounts.claudeRemoveProfile',
+                    "Orca deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -10,6 +10,8 @@ import {
   type AutomaticAccountSwitchProvider
 } from '../../../../../../shared/settings/host-owned-settings'
 import type { PausedAccounts } from '../../../../../../shared/settings/paused-accounts'
+import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useServerSettingValue, type HostSettingsReply } from '../../host-scope/use-host-setting'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { SettingsTitleWithBadge } from '../../form-controls/SettingsTitleWithBadge'
@@ -20,6 +22,8 @@ const EMPTY_PAUSED_ACCOUNTS: PausedAccounts = {}
 
 type HostAutomaticSwitchState = {
   enabled: boolean
+  /** Undefined where the host has no such setting, or this client may not write it. */
+  apiAccounts?: boolean
   pausedAccounts?: PausedAccounts
 }
 
@@ -30,6 +34,9 @@ const readSetting = (settings: HostSettingsReply): HostAutomaticSwitchState | un
   }
   return {
     enabled,
+    apiAccounts: hostAcceptsSettingWrite(settings, 'automaticSwitchingToApiAccounts')
+      ? readHostOwnedSetting(settings, 'automaticSwitchingToApiAccounts')
+      : undefined,
     pausedAccounts: hostAcceptsSettingWrite(settings, 'pausedAccounts')
       ? readHostOwnedSetting(settings, 'pausedAccounts')
       : undefined
@@ -76,9 +83,19 @@ export function useAutomaticAccountSwitching({
       : undefined
     : (localPendingPaused ?? settings.pausedAccounts ?? EMPTY_PAUSED_ACCOUNTS)
 
+  // Allowing paid use is for the desktop app; a browser client may not write it.
+  const apiAccounts = isWebClientLocation()
+    ? undefined
+    : owner
+      ? setting.state === 'ready'
+        ? setting.value.apiAccounts
+        : undefined
+      : settings.automaticSwitchingToApiAccounts === true
+
   const pausedAccounts: AccountsPanePaused | undefined =
     enabled && pausedValue !== undefined
       ? {
+          apiAccountsIncluded: apiAccounts === true,
           isPaused: (provider, id) => pausedValue[provider]?.includes(id) === true,
           toggle: (provider: AutomaticAccountSwitchProvider, id: string) => {
             const current = pausedValue[provider] ?? []
@@ -88,7 +105,7 @@ export function useAutomaticAccountSwitching({
             const nextMap: PausedAccounts = { ...pausedValue, [provider]: nextIds }
             const patch = { pausedAccounts: { [provider]: nextIds } }
             if (owner) {
-              void update(patch, { enabled, pausedAccounts: nextMap })
+              void update(patch, { enabled, apiAccounts, pausedAccounts: nextMap })
               return
             }
             const generation = ++localGenerationRef.current
@@ -106,18 +123,51 @@ export function useAutomaticAccountSwitching({
         }
       : undefined
 
+  const write = async (patch: Partial<GlobalSettings>): Promise<void> => {
+    try {
+      await (owner ? update(patch) : updateSettingsOrThrow(patch))
+    } catch {
+      toast.error(updateFailedMessage)
+    }
+  }
+
   return {
     enabled,
     pausedAccounts,
-    save: async (on: boolean) => {
-      const patch = { automaticAccountSwitching: on }
-      try {
-        await (owner ? update(patch) : updateSettingsOrThrow(patch))
-      } catch {
-        toast.error(updateFailedMessage)
-      }
-    }
+    apiAccounts,
+    save: (on: boolean) => write({ automaticAccountSwitching: on }),
+    saveApiAccounts: (on: boolean) => write({ automaticSwitchingToApiAccounts: on })
   }
+}
+
+type AutomaticSwitching = NonNullable<ReturnType<typeof useAutomaticAccountSwitching>>
+
+export function AutomaticApiAccountSwitchingSetting({
+  label,
+  switching: { enabled, apiAccounts, saveApiAccounts }
+}: {
+  label: string
+  switching: Pick<AutomaticSwitching, 'enabled' | 'apiAccounts' | 'saveApiAccounts'>
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const [saving, startTransition] = useTransition()
+  if (apiAccounts === undefined) {
+    return null
+  }
+  return (
+    <SearchableSetting title={label} forceVisible>
+      <SettingsSwitchRow
+        label={label}
+        description={t(
+          'accounts.apiProvider.autoSwitch.description',
+          'After your subscriptions, automatic switching may move work to an API account. The API provider bills that use.'
+        )}
+        checked={apiAccounts}
+        disabled={!enabled || saving}
+        onChange={() => startTransition(() => saveApiAccounts(!apiAccounts))}
+      />
+    </SearchableSetting>
+  )
 }
 
 export function AutomaticAccountSwitchingSetting({
@@ -125,7 +175,7 @@ export function AutomaticAccountSwitchingSetting({
   switching: { enabled, save: saveSetting }
 }: {
   label: string
-  switching: Pick<NonNullable<ReturnType<typeof useAutomaticAccountSwitching>>, 'enabled' | 'save'>
+  switching: Pick<AutomaticSwitching, 'enabled' | 'save'>
 }): React.JSX.Element {
   const t = useTranslate()
   const [saving, startTransition] = useTransition()

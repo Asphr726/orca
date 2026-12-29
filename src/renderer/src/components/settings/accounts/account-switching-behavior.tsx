@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSettingsTargetReveal } from '../section-layout/settings-target-highlight'
 import { getCodexAccountDisplayDetail } from '../../../../../shared/agent-accounts/codex-account-display-label'
 import { getClaudeAccountOrganizationLabel } from '@/lib/provider-accounts/claude-account-label'
+import { apiProviderDetail } from '@/lib/provider-accounts/api-provider-account-copy'
 import { joinAccountDetails } from './scope/accounts-pane-runtime'
 import { SlidersHorizontal } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -12,6 +13,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import type { AccountsPaneSectionModel } from './accounts-pane-types'
 import {
   AutomaticAccountSwitchingSetting,
+  AutomaticApiAccountSwitchingSetting,
   type useAutomaticAccountSwitching
 } from './providers/AutomaticAccountSwitchingSetting'
 import { SettingsGroup, SettingsGroupScrollRows } from '../section-layout/SettingsGroup'
@@ -44,12 +46,20 @@ export function AccountSwitchingBehavior({
 }) {
   const t = useTranslate()
   const title = t('accounts.automaticSwitch.title', 'Switch accounts automatically')
-  if (!automaticSwitching || !matchesSettingsSearch(model.searchQuery, { title })) {
+  const apiTitle = t(
+    'accounts.apiProvider.autoSwitch.title',
+    'Allow automatic switching to API accounts'
+  )
+  if (
+    !automaticSwitching ||
+    !matchesSettingsSearch(model.searchQuery, [{ title }, { title: apiTitle }])
+  ) {
     return null
   }
   return (
     <SettingsGroup>
       <AutomaticAccountSwitchingSetting label={title} switching={automaticSwitching} />
+      <AutomaticApiAccountSwitchingSetting label={apiTitle} switching={automaticSwitching} />
     </SettingsGroup>
   )
 }
@@ -180,10 +190,20 @@ export function ProviderSettings({
               <SettingsGroupScrollRows preserveRowState rowCount={rows.length} label={includeTitle}>
                 {rows.map(({ account, detail }) => {
                   const primary = getManagedAccountPrimaryLabel(account)
-                  const secondary = joinAccountDetails([
-                    account.email !== primary ? account.email : null,
-                    detail
-                  ])
+                  const { apiProvider } = account
+                  // Off the paid opt-in, automatic switching never picks an API account.
+                  const excluded = Boolean(apiProvider) && !pausedAccounts.apiAccountsIncluded
+                  const secondary = apiProvider
+                    ? joinAccountDetails([
+                        apiProviderDetail(apiProvider),
+                        excluded
+                          ? t(
+                              'accounts.apiProvider.autoSwitch.excluded',
+                              'Automatic switching to API accounts is off'
+                            )
+                          : null
+                      ])
+                    : joinAccountDetails([account.email !== primary ? account.email : null, detail])
                   return (
                     <label
                       data-settings-row=""
@@ -199,7 +219,8 @@ export function ProviderSettings({
                         )}
                       </span>
                       <Switch
-                        checked={!pausedAccounts.isPaused(provider, account.id)}
+                        disabled={excluded}
+                        checked={!excluded && !pausedAccounts.isPaused(provider, account.id)}
                         onCheckedChange={() => pausedAccounts.toggle(provider, account.id)}
                       />
                     </label>

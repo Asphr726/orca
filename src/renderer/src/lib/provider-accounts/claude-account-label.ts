@@ -1,7 +1,5 @@
-import {
-  getClaudeOrganizationLabel,
-  getManagedAccountInlineLabel
-} from '../../../../shared/agent-accounts/managed-account-display-names'
+import { getClaudeOrganizationLabel } from '../../../../shared/agent-accounts/managed-account-display-names'
+import { getProviderAccountInlineLabel } from './api-provider-account-copy'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type {
@@ -54,7 +52,7 @@ export function getClaudeAccountLabel(
   }
   const account = state.accounts.find((entry) => entry.id === accountId)
   return account
-    ? getManagedAccountInlineLabel(account)
+    ? getProviderAccountInlineLabel(account)
     : translate('accounts.claude.unnamedAccount', 'Claude account')
 }
 

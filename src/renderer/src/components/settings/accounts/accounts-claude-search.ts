@@ -2,6 +2,7 @@ import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { getRunningSessionSwitchSearchEntries } from './running-session-switch-search'
+import { getClaudeApiAccountSearchEntries } from './api-provider/api-provider-accounts-search'
 
 export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
   {
@@ -42,5 +43,6 @@ export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
       ['auto.components.settings.accounts.search.e949b08ffb', 'rate limit'],
       ['auto.components.settings.accounts.search.86edc96bc9', 'status bar']
     ])
-  }
+  },
+  ...getClaudeApiAccountSearchEntries()
 ])

@@ -1,7 +1,10 @@
 import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
-import { Plus, X } from 'lucide-react'
+import { KeyRound, LogIn, X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AccountRowActionButton } from './provider-account-list'
+import { AddAccountDropdown } from './add-account-dropdown'
+import { DropdownMenuItem } from '../../ui/dropdown-menu'
+import { MenuItemBlockedReason } from '../../ui/menu-item-blocked-reason'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import {
   signInClaudeAccountOnHost,
@@ -119,6 +122,7 @@ export function useAddAccount(
     ) : linkSupported ? (
       <AccountSignInRow title={title} url={addition.url} onCancel={cancel} />
     ) : null
+  const apiKeyLabel = t('accounts.apiProvider.addOption', 'Use an API key…')
   const button =
     pending && !row ? (
       <AccountRowActionButton
@@ -128,20 +132,29 @@ export function useAddAccount(
         onClick={cancel}
       />
     ) : (
-      <AccountRowActionButton
-        className="size-8"
-        icon={<Plus className="size-4" />}
-        disabled={Boolean(disabledReason)}
-        label={
-          disabledReason ??
-          (row
-            ? title
-            : t('accounts.directory.addProvider', 'Add {{provider}} account', {
-                provider: getAgentLabel(provider)
-              }))
-        }
-        onClick={add}
-      />
+      <AddAccountDropdown provider={getAgentLabel(provider)} disabledReason={disabledReason}>
+        <DropdownMenuItem onSelect={add}>
+          <LogIn />
+          {title}
+        </DropdownMenuItem>
+        <MenuItemBlockedReason
+          reason={model.apiAccounts?.unsupportedReason ?? null}
+          label={apiKeyLabel}
+          side="left"
+          render={(blocked) => (
+            <DropdownMenuItem
+              {...blocked}
+              onSelect={() => {
+                reveal(`accounts-${provider}`)
+                model.apiAccounts?.openDialog(provider, null)
+              }}
+            >
+              <KeyRound />
+              {apiKeyLabel}
+            </DropdownMenuItem>
+          )}
+        />
+      </AddAccountDropdown>
     )
   return { button, row, pending, otherHostPrompt: here ? null : hostPrompt }
 }

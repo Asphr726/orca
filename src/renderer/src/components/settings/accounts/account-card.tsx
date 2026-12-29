@@ -73,6 +73,7 @@ export function AccountCard({
   info,
   usage,
   actions,
+  footer,
   stackActions = false,
   onSelect,
   selecting = false,
@@ -94,6 +95,8 @@ export function AccountCard({
   info?: React.ReactNode
   usage?: React.ReactNode
   actions?: React.ReactNode
+  /** A full-width line under the card, such as a connection test's answer. */
+  footer?: React.ReactNode
   stackActions?: boolean
   onSelect?: () => void
   selecting?: boolean
@@ -258,6 +261,7 @@ export function AccountCard({
           </div>
         </div>
       </div>
+      {footer ? <div className="mt-1.5 min-w-0">{footer}</div> : null}
     </div>
   )
 }

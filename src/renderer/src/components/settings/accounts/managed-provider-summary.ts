@@ -47,7 +47,8 @@ export function managedProviderSummary(
             ? t('auto.components.settings.AccountsPane.f2a265f8c7', 'System default')
             : undefined,
     limits:
-      selected.length > 1 || warning
+      // An API account has no quota; System default's must not stand in for it.
+      selected.length > 1 || warning || current?.apiProvider
         ? null
         : current
           ? getObservedAccountUsage(usage, {

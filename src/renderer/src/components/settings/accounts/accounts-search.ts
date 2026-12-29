@@ -6,6 +6,10 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
 import { getAccountsGeminiSearchEntries } from './accounts-gemini-search'
 import {
+  getApiAccountSwitchingSearchEntries,
+  getCodexApiAccountSearchEntries
+} from './api-provider/api-provider-accounts-search'
+import {
   ACCOUNTS_COPILOT_SECTION_ID,
   getAccountsCopilotSearchEntries
 } from './accounts-copilot-search'
@@ -94,7 +98,8 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
       ['auto.components.settings.accounts.search.f2d666a886', 'optional'],
       ['auto.components.settings.accounts.search.35b461d817', 'sign in']
     ])
-  }
+  },
+  ...getCodexApiAccountSearchEntries()
 ])
 
 export const getAccountsOpencodeSearchEntries = createLocalizedCatalog(() => [
@@ -225,6 +230,7 @@ function buildAccountsPaneSearchEntries(includeZcodeCliSetup: boolean): Settings
     ...getAccountsLocationSearchEntries(),
     ...getAccountsClaudeSearchEntries(),
     ...getAccountsCodexSearchEntries(),
+    ...getApiAccountSwitchingSearchEntries(),
     ...getAccountsOpencodeSearchEntries(),
     ...getAccountsMiniMaxSearchEntries(),
     ...getAccountsGrokSearchEntries(),

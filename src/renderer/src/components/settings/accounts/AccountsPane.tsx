@@ -50,6 +50,8 @@ import { useAccountsPaneCodexStatus } from './use-accounts-pane-codex-status'
 import { CodexResetConfirmation } from '../../status-bar/accounts/CodexResetCredits'
 import { useAutomaticAccountSwitching } from './providers/AutomaticAccountSwitchingSetting'
 import { appStoreActions } from '@/store/actions'
+import { useApiProviderAccounts } from './api-provider/use-api-provider-accounts'
+import { getApiAccountUnsupportedReason } from './api-provider/api-provider-availability'
 
 export function AccountsPane({
   settings,
@@ -230,7 +232,28 @@ export function AccountsPane({
     currentAccountOwnerKeyRef.current = accountOwnerKey
     return register({ codex: runCodexAccountAction, claude: runClaudeAccountAction }, roster)
   })
+  const apiAccounts = useApiProviderAccounts({
+    unsupportedReason: getApiAccountUnsupportedReason({ isRemoteAccountScope, accountRuntime }, t),
+    claudeAccounts,
+    codexAccounts,
+    // Only this computer's accounts can be saved, so the desktop's settings changed too.
+    onClaudeAccountsSaved: (next) => {
+      if (isCurrentAccountOwner()) {
+        roster.setClaudeAccounts(next)
+        roster.setClaudeAccountsLoaded(true)
+      }
+      void appStoreActions.fetchSettings()
+    },
+    onCodexAccountsSaved: (next) => {
+      if (isCurrentAccountOwner()) {
+        roster.setCodexAccounts(next)
+        roster.setCodexAccountsLoaded(true)
+      }
+      void appStoreActions.fetchSettings()
+    }
+  })
   const baseModel: AccountsPaneSectionModel = {
+    apiAccounts: apiAccounts.control,
     settings,
     accountOrder: accountOrder && {
       ...accountOrder,
@@ -402,6 +425,7 @@ export function AccountsPane({
   return (
     <div className="space-y-6">
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
+      {apiAccounts.dialog}
       <CodexResetConfirmation {...resetDialogProps} />
       <AccountDirectory
         key={`${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}

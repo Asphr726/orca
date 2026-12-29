@@ -23664,7 +23664,8 @@
         "changedAt": "Changed · {{when}}",
         "compactionTokens": "{{before}} → {{after}} tokens",
         "compactionTokensBefore": "from {{before}} tokens",
-        "compactionTokensAfter": "now {{after}} tokens"
+        "compactionTokensAfter": "now {{after}} tokens",
+        "billedByProvider": "billed by the API provider"
       },
       "composer": {
         "send": "Send",
@@ -25433,7 +25434,9 @@
         "signsInCodexAccount": "Signs in this Codex account",
         "runsCommand": "Runs {{command}} in a terminal",
         "thenSlashCommand": "Sign in, then type {{slashCommand}}.",
-        "signsInAgy": "Signs agy in with Google in your browser"
+        "signsInAgy": "Signs agy in with Google in your browser",
+        "apiKeyRefused": "{{account}} couldn't sign in with its API key.",
+        "opensAccountSettings": "Opens Settings → Accounts"
       },
       "antigravityAuth": {
         "chipLabel": "Antigravity signs in with {{method}}. Change",
@@ -29005,6 +29008,98 @@
     },
     "switchSessions": {
       "notChecked": "Couldn't check for running {{agent}} sessions. Any still running stay on the previous account until you restart them."
+    },
+    "apiProvider": {
+      "editAction": "Edit API account…",
+      "dialog": {
+        "test": "Test connection",
+        "editTitle": "Edit {{agent}} API account",
+        "addTitle": "Add {{agent}} API account",
+        "description": "Your API provider bills this account’s usage and Orca cannot show its limits.",
+        "name": "Name",
+        "baseUrl": "Base URL",
+        "codexUrlHelp": "A provider that supports the OpenAI Responses API. Codex adds /responses to this address.",
+        "claudeUrlHelp": "An Anthropic-compatible address. Claude adds /v1/messages to it.",
+        "apiKey": "API key",
+        "keepKey": "Leave empty to keep the saved key",
+        "newOrigin": "This address is on another server, so enter the key for it.",
+        "keyStorage": "Saved in this Mac’s Keychain and never shown again.",
+        "model": "Default model",
+        "modelHelp": "The model name exactly as your provider spells it.",
+        "save": "Save",
+        "add": "Add account"
+      },
+      "autoSwitch": {
+        "title": "Allow automatic switching to API accounts",
+        "excluded": "Automatic switching to API accounts is off",
+        "description": "After your subscriptions, automatic switching may move work to an API account. The API provider bills that use."
+      },
+      "codexRemove": "Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+      "claudeRemove": "Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+      "addOption": "Use an API key…",
+      "error": {
+        "keyMissing": "Enter an API key.",
+        "name": "Enter a name of up to 120 characters.",
+        "model": "Enter a model name of up to 200 characters.",
+        "key": "Enter an API key of at most 1536 characters, without spaces or special characters.",
+        "keyRequired": "Enter the API key again: a saved key is only sent to the address it was saved for.",
+        "urlInvalid": "Enter a valid base URL, such as https://api.example.com.",
+        "urlInsecure": "The base URL must use https. Only this computer may use http.",
+        "urlNotPlain": "The base URL cannot contain a user name, password, query or fragment.",
+        "hostUnsupported": "API provider accounts are not supported on this host. They need the macOS Keychain.",
+        "keyStore": "The API key could not be saved in the macOS Keychain.",
+        "codexTooOld": "API provider accounts need Codex 0.129.0 or later. Update Codex and try again.",
+        "missing": "That account no longer exists.",
+        "notApi": "That account is not an API provider account.",
+        "broken": "This account is missing its key or its configuration. Edit and save it again.",
+        "launchSettings": "The file passed to Claude with --settings could not be read, so it cannot be combined with this API provider account.",
+        "saveFailed": "The API provider account could not be saved.",
+        "noSignIn": "This account uses an API key and has no sign-in. Edit the account to change its key."
+      },
+      "test": {
+        "sending": "Sending a test message…",
+        "testing": "Testing the connection…",
+        "dismiss": "Dismiss test result",
+        "send": "Send test message",
+        "sendCost": "Sends one short request. The provider may charge for it.",
+        "notRun": "The connection test could not run.",
+        "dns": "Could not find that host. Check the base URL.",
+        "refused": "The server refused the connection. Check that it is running and that the port is right.",
+        "timeout": "The server did not answer in time.",
+        "tls": "Could not make a secure connection. Check the server’s certificate.",
+        "network": "Could not reach the server. Check your network connection.",
+        "okModels": "Connection works. The key was accepted and the model is listed.",
+        "okMessage": "Connection works. The provider answered the test message.",
+        "modelNotListed": "The key was accepted, but the provider does not list this model. Check the model name.",
+        "keyNotVerified": "The server answered without a model list (HTTP {{status}}), so the key and model were not checked.",
+        "authRejected": "The provider rejected the API key (HTTP {{status}}).",
+        "redirected": "This address redirects elsewhere (HTTP {{status}}). Orca does not send your key after a redirect, so enter the final address.",
+        "failed": "The request failed (HTTP {{status}}). Check the base URL and model, or try again later."
+      },
+      "edit": "Edit",
+      "needsEditing": "Needs editing",
+      "search": {
+        "apiKey": "api key",
+        "baseUrl": "base url",
+        "endpoint": "endpoint",
+        "thirdParty": "third party",
+        "model": "model",
+        "description": "Use an API key with a base URL and a default model.",
+        "claudeTitle": "Claude API accounts",
+        "codexTitle": "Codex API accounts"
+      },
+      "unsupported": {
+        "webClient": "Manage API accounts in the Orca app on the computer that runs your agents.",
+        "remoteHost": "Manage API accounts in Orca on that server.",
+        "wsl": "API accounts are not supported in WSL.",
+        "platform": "API accounts need macOS, where the key is kept in the Keychain."
+      },
+      "selectOnHost": "Select it on the computer that runs Orca.",
+      "saved": "API account saved. The next {{agent}} you start uses the new settings.",
+      "added": "API account added. Select it to use it for the next {{agent}} you start.",
+      "brokenHint": "Missing its key or configuration. Edit and save it again.",
+      "badge": "API",
+      "usageReason": "Billed by the API provider, which reports no usage limits."
     }
   },
   "fileSearch": {

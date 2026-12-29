@@ -1,5 +1,16 @@
 import { type ComponentProps, useRef, useState } from 'react'
-import { Link, LogIn, MoreHorizontal, RotateCw, Pause, Pencil, Play, Trash2 } from 'lucide-react'
+import {
+  Link,
+  LogIn,
+  MoreHorizontal,
+  PlugZap,
+  RotateCw,
+  Pause,
+  Pencil,
+  Play,
+  Settings2,
+  Trash2
+} from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -32,6 +43,8 @@ export function AccountRowMoreMenu({
   rename,
   signInAgain,
   copySignInLink,
+  edit,
+  test,
   pause,
   remove,
   t = translate
@@ -53,6 +66,15 @@ export function AccountRowMoreMenu({
     disabled: boolean
     onCopyLink: () => void
   }
+  /** API accounts have settings to edit and test instead of a sign-in. */
+  edit?: {
+    disabled: boolean
+    onEdit: () => void
+  }
+  test?: {
+    pending: boolean
+    onTest: () => void
+  }
   pause?: {
     paused: boolean
     disabled: boolean
@@ -69,7 +91,7 @@ export function AccountRowMoreMenu({
   // Prevent Radix from restoring focus to the trigger after Rename focuses the inline field.
   const openingRenameRef = useRef(false)
 
-  if (!reapply && !rename && !signInAgain && !copySignInLink && !pause && !remove) {
+  if (!reapply && !rename && !signInAgain && !copySignInLink && !edit && !pause && !remove) {
     return null
   }
 
@@ -78,6 +100,8 @@ export function AccountRowMoreMenu({
     (!rename || rename.disabled || rename.pending) &&
     (!signInAgain || signInAgain.disabled || signInAgain.pending) &&
     (!copySignInLink || copySignInLink.disabled) &&
+    (!edit || edit.disabled) &&
+    (!test || test.pending) &&
     (!pause || pause.disabled) &&
     (!remove || remove.disabled)
 
@@ -163,6 +187,18 @@ export function AccountRowMoreMenu({
             {t('accounts.claude.copySignInLink', 'Copy sign-in link instead')}
           </DropdownMenuItem>
         ) : null}
+        {edit ? (
+          <DropdownMenuItem disabled={edit.disabled} onSelect={edit.onEdit}>
+            <Settings2 className="size-3.5" />
+            {t('accounts.apiProvider.editAction', 'Edit API account…')}
+          </DropdownMenuItem>
+        ) : null}
+        {test ? (
+          <DropdownMenuItem disabled={test.pending} onSelect={test.onTest}>
+            <PlugZap className="size-3.5" />
+            {t('accounts.apiProvider.dialog.test', 'Test connection')}
+          </DropdownMenuItem>
+        ) : null}
         {pause ? (
           <DropdownMenuItem disabled={pause.disabled} onSelect={pause.onToggle}>
             {pause.paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
@@ -171,7 +207,7 @@ export function AccountRowMoreMenu({
               : t('accounts.pause.pause', 'Pause account from auto switching')}
           </DropdownMenuItem>
         ) : null}
-        {(reapply || rename || signInAgain || copySignInLink || pause) && remove ? (
+        {(reapply || rename || signInAgain || copySignInLink || edit || pause) && remove ? (
           <DropdownMenuSeparator />
         ) : null}
         {remove ? (
