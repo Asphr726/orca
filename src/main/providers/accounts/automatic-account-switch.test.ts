@@ -14,6 +14,7 @@ import {
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
 import { fetchInactiveClaudeAccountUsage } from '../../rate-limits/providers/claude/claude-managed-account-usage'
 import { fetchCodexRateLimits } from '../../rate-limits/providers/codex/codex-fetcher'
+import { leaveAutomaticApiAccount } from './leave-automatic-api-account'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { installApiProviderKeyStore } from './api-provider/api-provider-key-store'
 import { writeCodexApiProviderHome } from './api-provider/codex-api-provider-home'
@@ -521,6 +522,37 @@ it('moves onto a paid API account only with its own opt-in and after every subsc
       await run('a', { ...spentB, ...optIn, pausedAccounts: { codex: ['p'] } })
     ).toHaveProperty('reasons')
     expect(await run('p', {})).toMatchObject({ movedTo: 'b@example.test' })
+
+    const optedOut = async (over: Partial<typeof base>, by: 'person' | 'automatic') => {
+      const picked: string[] = []
+      const settings = {
+        ...base,
+        codexManagedAccounts: [...accounts, paid],
+        activeCodexManagedAccountId: 'p',
+        activeCodexManagedAccountIdsByRuntime: {
+          host: 'p',
+          wsl: {},
+          hostPick: { id: 'p', by }
+        },
+        ...over
+      }
+      await leaveAutomaticApiAccount('codex', {
+        settings: () => settings,
+        rateLimits: { cachedAccountUsage },
+        selectIfIdle: async (id, beforeCommit) => {
+          beforeCommit()
+          picked.push(id)
+          return { activeAccountId: id }
+        }
+      })
+      return picked
+    }
+    const spentBoth = { codex: { a: Date.now() + HOUR, b: Date.now() + HOUR } }
+    const spentA = { accountCooldowns: { codex: { a: Date.now() + HOUR } } }
+    expect(await optedOut(spentA, 'automatic')).toEqual(['b'])
+    expect(await optedOut(spentA, 'person')).toEqual([])
+    expect(await optedOut({ ...spentA, ...optIn }, 'automatic')).toEqual([])
+    expect(await optedOut({ accountCooldowns: spentBoth }, 'automatic')).toEqual([])
   } finally {
     restoreKeys()
     rmSync(root, { recursive: true, force: true })

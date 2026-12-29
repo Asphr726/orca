@@ -32,6 +32,7 @@ import {
   installStatusBarUsagePolicySync,
   type ProviderAccountStatusBarVisibilitySource
 } from './status-bar-usage-policy-sync'
+import { leaveAutomaticApiAccount } from './leave-automatic-api-account'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 
 export type { ProviderAccountStatusBarVisibilitySource }
@@ -162,6 +163,20 @@ export function createProviderAccountServices(
   )
   store.onSettingsChanged((updates, settings) => {
     reconcileAgentView(pendingAgentHookBirthProof(), settings)
+    if ('automaticSwitchingToApiAccounts' in updates || 'automaticAccountSwitching' in updates) {
+      for (const [provider, accounts] of [
+        ['claude', claudeAccounts],
+        ['codex', codexAccounts]
+      ] as const) {
+        void leaveAutomaticApiAccount(provider, {
+          settings: () => store.getSettings(),
+          rateLimits,
+          selectIfIdle: (id, beforeCommit) => accounts.selectHostAccountIfIdle(id, beforeCommit)
+        }).catch((error: unknown) => {
+          console.warn('[accounts] Could not leave the API account:', error)
+        })
+      }
+    }
     if (
       'agentHookAdmission' in updates ||
       'agentStatusHooksEnabled' in updates ||
