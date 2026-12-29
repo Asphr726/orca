@@ -163,10 +163,17 @@ export function createClaudeProviderFrameFallback(
       stopped: { options?: UnhandledProviderFrameJournalItemOptions } | null
     }
   ) => boolean
+  /** Turns a failure shown while Claude retried back into its retry row; the outcome has its own. */
+  endRetryNotice: () => void
 } {
   let sequence = 0
+  let restoreRetryRow: (() => void) | null = null
   const retryRun = createClaudeApiRetryRuns()
   return {
+    endRetryNotice: () => {
+      restoreRetryRow?.()
+      restoreRetryRow = null
+    },
     append: (kind, payload, display, beforeAppend, options, stamp, stopReading) => {
       sequence += 1
       const retrying = kind === CLAUDE_API_RETRY_FRAME_KIND ? claudeRecord(payload) : null
@@ -185,7 +192,9 @@ export function createClaudeProviderFrameFallback(
           (rowOptions.turnScope.kind === 'turn' ||
             (options?.liveRetryShown === true && claudeStreamTurnSource(retrying) !== null))
         const body = canShowLiveRetry ? { ...baseBody, liveRetryShown: true as const } : baseBody
-        sink.appendItem(identity, body, rowOptions)
+        const notice = display && typeof display === 'object' ? display : null
+        restoreRetryRow = notice ? () => sink.appendItem(identity, body, rowOptions) : null
+        sink.appendItem(identity, notice ? { ...baseBody, ...notice } : body, rowOptions)
         sink.publish()
         return true
       }

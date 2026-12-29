@@ -5,6 +5,7 @@ import {
 } from '#shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '#shared/agent-session/failures/agent-session-failure-words'
 import type { AgentJournalStatusItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import { isRootClaudeFrame } from '../turns/claude-turn-opening'
 import { TUI_AGENT_DISPLAY_NAMES } from '#shared/agent-launch/catalog/tui-agent-display-names'
 
 export const CLAUDE_API_RETRY_FRAME_KIND = 'message:system:api_retry'
@@ -33,6 +34,11 @@ export function claudeApiRetryRowBody(
     ...(options?.liveRetryShown ? { liveRetryShown: true as const } : {})
   }
 }
+
+/** A root frame other than Claude's notes about itself: the request got through or was given up. */
+export const claudeRetryRunOver = (message: Record<string, unknown>): boolean =>
+  isRootClaudeFrame(message) &&
+  (message.type !== 'system' || message.subtype === 'session_state_changed')
 
 // Missing or non-increasing attempt numbers start a new retry run.
 export function createClaudeApiRetryRuns(): (message: Record<string, unknown>) => number {

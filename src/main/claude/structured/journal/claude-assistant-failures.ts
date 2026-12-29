@@ -19,6 +19,7 @@ import {
   claudeMessageHttpStatus,
   claudeResultErrorText,
   isClaudeApiErrorResult,
+  isUpstreamNonAuthErrorText,
   isFirstPartySignInApiError
 } from './claude-auth-error-classification'
 import { savedModelLabel } from '#shared/agent-session/options/model-catalog/model-id-label'
@@ -77,8 +78,33 @@ export class ClaudeAssistantFailures {
     private readonly account?: () => AgentSessionAccountKind | undefined,
     private readonly model?: () => string | undefined,
     private readonly externalAuth?: () => boolean,
-    private readonly cliVersion?: () => string | null
+    private readonly cliVersion?: () => string | null,
+    private readonly apiAccount?: () => boolean
   ) {}
+
+  /** An API account signs in with its key alone, so an endpoint's refusal names that key. */
+  private authFailureKind(
+    message: Record<string, unknown>,
+    text: string,
+    status = claudeMessageHttpStatus(message, text)
+  ): 'notSignedIn' | 'providerResponseFailed' {
+    return this.apiAccount?.() === true &&
+      (status === 401 || status === 403) &&
+      !isUpstreamNonAuthErrorText(text)
+      ? 'notSignedIn'
+      : claudeAuthFailureKind(message, text, this.isExternalAuth())
+  }
+
+  /** An API account's refused key, said while Claude still retries it. */
+  refusedKeyNotice(message: Record<string, unknown>): ClaudeFailureRow | null {
+    const status = message.error_status
+    return this.apiAccount?.() === true &&
+      message.subtype === 'api_retry' &&
+      isRootClaudeFrame(message) &&
+      (status === 401 || status === 403)
+      ? this.failureRow('notSignedIn', providerDiagnostic(`HTTP ${status}`, 'person'))
+      : null
+  }
 
   private isExternalAuth(): boolean {
     return this.externalAuth?.() === true || this.initExternalAuth
@@ -165,7 +191,7 @@ export class ClaudeAssistantFailures {
     const nextKind =
       written.kind === 'providerResponseFailed'
         ? 'providerResponseFailed'
-        : claudeAuthFailureKind(message, text, this.isExternalAuth())
+        : this.authFailureKind(message, text)
     if (written.kind === 'notSignedIn' && nextKind === 'providerResponseFailed') {
       const status = claudeMessageHttpStatus(message, text)
       return {
@@ -202,7 +228,7 @@ export class ClaudeAssistantFailures {
     }
     if (notice.failure.kind === 'notSignedIn' && !this.confirmedSignInRows.has(notice)) {
       const text = claudeResultErrorText(message) || (notice.failure.detail?.text ?? '').trim()
-      if (claudeAuthFailureKind(message, text, this.isExternalAuth()) !== 'notSignedIn') {
+      if (this.authFailureKind(message, text) !== 'notSignedIn') {
         return null
       }
     }
@@ -237,7 +263,7 @@ export class ClaudeAssistantFailures {
       return null
     }
     const text = claudeAssistantText(message)
-    const kind = claudeAuthFailureKind(message, text, this.isExternalAuth())
+    const kind = this.authFailureKind(message, text)
     const row = this.failureRow(kind, providerDiagnostic(text, 'person'))
     if (kind === 'notSignedIn' && isFirstPartySignInApiError(message)) {
       this.confirmedSignInRows.add(row)
@@ -266,7 +292,9 @@ export class ClaudeAssistantFailures {
         shown: false,
         // A 403 or external-auth failure is not a first-party sign-out.
         row: this.failureRow(
-          status === 401 && !externalAuth ? 'notSignedIn' : 'providerResponseFailed',
+          (status === 401 && !externalAuth) || this.apiAccount?.() === true
+            ? 'notSignedIn'
+            : 'providerResponseFailed',
           detail
         )
       }
@@ -306,9 +334,9 @@ export class ClaudeAssistantFailures {
     if (isFirstPartySignInApiError(message)) {
       return 'notSignedIn'
     }
-    return status !== 401
+    return status !== 401 && this.apiAccount?.() !== true
       ? 'providerResponseFailed'
-      : claudeAuthFailureKind(message, text, this.isExternalAuth())
+      : this.authFailureKind(message, text, status)
   }
 
   private failureRow(

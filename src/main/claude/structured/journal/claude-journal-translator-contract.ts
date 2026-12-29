@@ -40,6 +40,8 @@ export type ClaudeJournalTranslatorDeps = {
   model?: () => string | undefined
   /** True when Claude routes via a custom endpoint, 3P provider, or external credential. */
   externalAuth?: () => boolean
+  /** The chat runs on an API account of Orca's, whose key is its only credential. */
+  apiAccount?: () => boolean
   goalBackgroundWork?: () => ClaudeGoalBackgroundWork
   /** The agent was handed to the terminal host at quit: its open tasks aren't settled. */
   handedOff?: () => boolean

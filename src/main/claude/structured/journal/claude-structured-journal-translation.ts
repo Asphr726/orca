@@ -36,6 +36,7 @@ import * as messages from './claude-message-journaling'
 import * as claudeResults from './claude-result-journaling'
 import { endClaudeStreams } from './claude-open-stream-endings'
 import { ClaudeAssistantFailures } from './claude-assistant-failures'
+import { claudeRetryRunOver } from './claude-api-retry-row'
 import { ClaudeUsageLimits } from './claude-usage-limits'
 import { ClaudeThreadGoal } from './claude-thread-goal'
 import { createClaudeFinalOutputCoverage } from './claude-final-output-coverage'
@@ -143,7 +144,8 @@ export function createClaudeJournalTranslator(
       deps.account,
       deps.model,
       deps.externalAuth,
-      () => context.cliVersion
+      () => context.cliVersion,
+      deps.apiAccount
     ),
     usageLimits,
     threadGoal: new ClaudeThreadGoal(() => deps.sink.journalSnapshot?.()?.threadGoal),
@@ -174,6 +176,9 @@ export function createClaudeJournalTranslator(
   const handle = withClaudeConversationContent((event) => {
     if (event.type === 'retiring') {
       return pluginInput.journalClaudePluginInputFailure({ event, turn, sink: deps.sink, finish })
+    }
+    if (event.type === 'ended' || (event.type === 'message' && claudeRetryRunOver(event.message))) {
+      providerFallback.endRetryNotice()
     }
     if (event.type === 'ended') {
       return finish(event.observedAt ?? Date.now(), event.failure?.kind === 'pluginInputRequired')
@@ -228,7 +233,7 @@ export function createClaudeJournalTranslator(
         providerFallback.append(
           claudeProviderFrameKind(event.message),
           event.message,
-          undefined,
+          messageContext.assistantFailures.refusedKeyNotice(event.message),
           undefined,
           event.startedSend ? { liveRetryShown: true } : undefined,
           corrections.stampFor(claudeFrameParentRef(event.message))
