@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import * as z from 'zod'
 import {
   ApiProviderAccountError,
   type ApiProviderAgent,
@@ -8,22 +7,16 @@ import {
 } from '#shared/agent-accounts/api-provider-account'
 import { API_PROVIDER_ACCOUNT_FILE } from '#shared/agent-accounts/claude/claude-api-provider-files'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
-import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import { isPlainRecord } from '#shared/validation/plain-record'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
-import { apiProviderKeyAccount } from './api-provider-key-store'
+
+export const API_PROVIDER_KEYCHAIN_SERVICE = 'Orca API Provider'
+
+export function apiProviderKeyAccount(accountId: string, keyRevision: string): string {
+  return `${accountId}.${keyRevision}`
+}
 
 /** In the home for config-sync workers, which know only home paths. The account record outranks it. */
-const ApiProviderHomeMarker = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    agent: z.enum(['claude', 'codex']),
-    name: z.string().min(1),
-    baseUrl: z.string().min(1),
-    model: z.string().min(1),
-    keyAccount: z.string().min(1)
-  })
-)
-
 export type ApiProviderHome = {
   version: 1
   agent: ApiProviderAgent
@@ -57,6 +50,17 @@ export function apiProviderHomeOf(
   }
 }
 
+function isApiProviderHome(value: unknown): value is ApiProviderHome {
+  return (
+    isPlainRecord(value) &&
+    value.version === 1 &&
+    (value.agent === 'claude' || value.agent === 'codex') &&
+    [value.name, value.baseUrl, value.model, value.keyAccount].every(
+      (field) => typeof field === 'string' && field.length > 0
+    )
+  )
+}
+
 /** Null only when the home is proven not to be an API provider account's. */
 export function readApiProviderHome(home: string): ApiProviderHome | null {
   let text: string
@@ -69,10 +73,12 @@ export function readApiProviderHome(home: string): ApiProviderHome | null {
     throw new ApiProviderAccountError('account-broken')
   }
   try {
-    return ApiProviderHomeMarker.parse(JSON.parse(text))
-  } catch {
-    throw new ApiProviderAccountError('account-broken')
-  }
+    const value: unknown = JSON.parse(text)
+    if (isApiProviderHome(value)) {
+      return value
+    }
+  } catch {}
+  throw new ApiProviderAccountError('account-broken')
 }
 
 export function writeApiProviderHome(home: string, marker: ApiProviderHome): void {

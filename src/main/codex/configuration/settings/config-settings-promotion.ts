@@ -26,6 +26,7 @@ import {
   planCodexRegistrationPromotion,
   readCodexRegistrationBaseline
 } from './config-plugin-registration-promotion'
+import { isCodexApiProviderHome } from '../../../providers/accounts/api-provider/codex-api-provider-config'
 import { hasCodexRegistrationEntries } from '../toml/config-toml-plugin-registration-tables'
 import {
   isCodexNativeSourceCheckPending,
@@ -141,6 +142,28 @@ export function promoteCodexRuntimeSettingsToSystem(
 
 const PUBLISH_ATTEMPTS = 3
 
+/** An API provider account's model and endpoint are its own, so nothing in its home is promoted. */
+function planWithoutPromotion(
+  runtimeHomePath: string,
+  observedRuntimeConfig: string | null
+): CodexSettingsPromotionPlan {
+  const observation = observeCodexSettingsBaseline(runtimeHomePath)
+  if (observation.kind === 'indeterminate') {
+    throw new Error('Codex settings baseline could not be read')
+  }
+  const plan = { ...emptyPromotionPlan(), observedRuntimeConfig }
+  if (observation.kind === 'absent') {
+    return plan
+  }
+  const { mcpServers, mcpServerRoot, mirroredRefusals } = observation.baseline
+  return {
+    ...plan,
+    mirroredMcpServers: mcpServers,
+    mirroredMcpServerRoot: mcpServerRoot,
+    mirroredRefusals
+  }
+}
+
 /** Null when the user saved the source config after Orca read it; the caller redoes the pass. */
 function promoteCodexRuntimeSettingsToSystemUnsafe(
   homes: CodexSettingsPromotionHomes
@@ -155,6 +178,11 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
   if (runtimeTomlObservation.kind === 'indeterminate') {
     // Throw to stall the mirror rather than overwrite unreadable runtime changes.
     throw runtimeTomlObservation.error
+  }
+  const runtimeToml =
+    runtimeTomlObservation.kind === 'present' ? runtimeTomlObservation.value : null
+  if (isCodexApiProviderHome(runtimeHomePath, runtimeToml)) {
+    return planWithoutPromotion(runtimeHomePath, runtimeToml)
   }
   // Scalars need a baseline to distinguish stale copies from new Codex edits.
   let baselineObservation = observeCodexSettingsBaseline(runtimeHomePath)

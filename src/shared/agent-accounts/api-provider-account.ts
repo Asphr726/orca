@@ -94,7 +94,7 @@ export type ApiProviderAccountResult<T> =
   | { ok: true; value: T }
   | { ok: false; code: ApiProviderAccountErrorCode; message: string }
 
-const CONTROL_CHARACTER = /\p{Cc}/u
+const CONTROL_CHARACTER = /[\p{Cc}\p{Cs}]/u
 const PRINTABLE_ASCII = /^[\x21-\x7e]{1,2048}$/
 
 function isLoopbackHost(hostname: string): boolean {

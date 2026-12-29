@@ -5,8 +5,8 @@ import {
   readKeychainPassword
 } from '../../../macos-keychain/generic-password'
 import { writeLargeKeychainPassword } from '../../../macos-keychain/write-large-password'
+import { API_PROVIDER_KEYCHAIN_SERVICE } from './api-provider-home-marker'
 
-export const API_PROVIDER_KEYCHAIN_SERVICE = 'Orca API Provider'
 const KEY_WRITE_TIMEOUT_MS = 15_000
 
 /** Keys live outside every file Orca writes; `keyAccount` is `<accountId>.<keyRevision>`. */
@@ -16,10 +16,6 @@ export type ApiProviderKeyStore = {
   read: (keyAccount: string) => Promise<string | null>
   has: (keyAccount: string) => Promise<boolean>
   remove: (keyAccount: string) => Promise<void>
-}
-
-export function apiProviderKeyAccount(accountId: string, keyRevision: string): string {
-  return `${accountId}.${keyRevision}`
 }
 
 const macosKeychainStore: ApiProviderKeyStore = {

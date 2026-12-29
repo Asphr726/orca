@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { ApiProviderAccountError } from '#shared/agent-accounts/api-provider-account'
 import { CLAUDE_API_PROVIDER_SETTINGS_FILE } from '#shared/agent-accounts/claude/claude-api-provider-files'
 import { mergeClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { quotePosixShell } from '#shared/shell/launch/shell-argument-quoting'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
-import { API_PROVIDER_KEYCHAIN_SERVICE, apiProviderKeyStore } from './api-provider-key-store'
 import {
+  API_PROVIDER_KEYCHAIN_SERVICE,
   apiProviderHomeOf,
   readApiProviderHome,
   writeApiProviderHome,
@@ -116,19 +115,15 @@ function holdsClaudeRouting(settings: unknown, routing: Record<string, unknown>)
   )
 }
 
-/** Throws `account-broken` rather than letting a launch fall back to another credential. */
-export async function assertClaudeApiProviderHome(
+export function claudeApiProviderHomeMatches(
   home: string,
   account: ApiProviderAccountRecord
-): Promise<void> {
+): boolean {
   const expected = apiProviderHomeOf('claude', account)
   const routing = claudeApiProviderRouting(expected)
-  const intact =
+  return (
     isDeepStrictEqual(readApiProviderHome(home), expected) &&
     isDeepStrictEqual(readJsonRecord(join(home, CLAUDE_API_PROVIDER_SETTINGS_FILE)), routing) &&
-    holdsClaudeRouting(readJsonRecord(join(home, 'settings.json')), routing) &&
-    (await apiProviderKeyStore().has(expected.keyAccount))
-  if (!intact) {
-    throw new ApiProviderAccountError('account-broken')
-  }
+    holdsClaudeRouting(readJsonRecord(join(home, 'settings.json')), routing)
+  )
 }
