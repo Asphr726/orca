@@ -1,4 +1,4 @@
-import { withClaudeApiProviderSettings } from '../../../shared/agent-accounts/claude/claude-api-provider-launch-settings'
+import { withClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import type { GenerationArgument } from '../../../shared/source-control/ai/generation/generation-argument'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'

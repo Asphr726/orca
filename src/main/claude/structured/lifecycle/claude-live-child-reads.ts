@@ -1,6 +1,6 @@
 import type { ClaudeSession, ClaudeSessionExit } from '../claude-structured-session-state'
 import { readClaudeOwnTitle } from '../../transcripts/claude-own-title'
-import { apiProviderHomeRevision } from '../../../providers/accounts/api-provider/api-provider-home-marker'
+import { apiProviderHomeRevision } from '#shared/agent-accounts/api-provider-home'
 import { claudeHeldSends } from '../turns/claude-command-lifecycle'
 
 /** Sends the live or just-exited child left unanswered; once its exit settled, none. */

@@ -22,7 +22,7 @@ import { copilotUnavailableModelRetryPlan } from './failures/copilot-unavailable
 import { codexUnavailableModelRetryPlan } from './failures/codex-unavailable-model-retry'
 import { withClaudeAccountOverrideReason } from './failures/claude-account-override-failure'
 import { mergeCommandEnvironment } from '../../shared/shell/launch/command-environment'
-import { readApiProviderHome } from '../providers/accounts/api-provider/api-provider-home-marker'
+import { readApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { runLocalPlanForAgent } from './execution/source-control-local-generation'
 import { sourceControlGenerationTimeoutMs } from './execution/source-control-generation-limits'
 import { resolveGenerationBinary } from './execution/managed-generation-binary'

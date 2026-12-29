@@ -13,7 +13,7 @@ import {
   API_PROVIDER_KEYCHAIN_SERVICE,
   readApiProviderHome,
   type ApiProviderHome
-} from './api-provider-home-marker'
+} from '#shared/agent-accounts/api-provider-home'
 
 /** One id for every API account: Codex pins each thread to the provider id it started with. */
 export const CODEX_API_PROVIDER_ID = 'orca_api'

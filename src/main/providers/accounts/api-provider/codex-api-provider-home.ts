@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { ApiProviderAccountError } from '#shared/agent-accounts/api-provider-account'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
+import { writeApiProviderHome } from './api-provider-home-marker'
 import { writeFileAtomicallyIfUnchanged } from '../../../filesystem/atomic-file-publication'
 import {
   applyCodexApiProviderConfig,
@@ -11,9 +12,8 @@ import {
 import {
   apiProviderHomeOf,
   readApiProviderHome,
-  writeApiProviderHome,
   type ApiProviderAccountRecord
-} from './api-provider-home-marker'
+} from '#shared/agent-accounts/api-provider-home'
 
 const CONFIG_WRITE_ATTEMPTS = 5
 
@@ -62,15 +62,24 @@ export function restoreCodexApiProviderConfig(
   }
 }
 
+/** What no launch restores by itself, unlike the config file. */
+export function codexApiProviderHomeIntact(
+  home: string,
+  account: ApiProviderAccountRecord
+): boolean {
+  return (
+    isDeepStrictEqual(readApiProviderHome(home), apiProviderHomeOf('codex', account)) &&
+    // Codex would prefer a stored login for its own services.
+    !existsSync(join(home, 'auth.json'))
+  )
+}
+
 export function codexApiProviderHomeMatches(
   home: string,
   account: ApiProviderAccountRecord
 ): boolean {
-  const expected = apiProviderHomeOf('codex', account)
   return (
-    isDeepStrictEqual(readApiProviderHome(home), expected) &&
-    codexConfigHoldsApiProvider(readConfig(home) ?? '', expected) &&
-    // Codex would prefer a stored login for its own services.
-    !existsSync(join(home, 'auth.json'))
+    codexApiProviderHomeIntact(home, account) &&
+    codexConfigHoldsApiProvider(readConfig(home) ?? '', apiProviderHomeOf('codex', account))
   )
 }

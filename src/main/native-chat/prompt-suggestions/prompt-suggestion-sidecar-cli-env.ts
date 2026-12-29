@@ -18,8 +18,8 @@ import {
   HISTORY_CLEAN_SIDECAR_PREDICTORS,
   type PromptSuggestionPredictorConfig
 } from '../../../shared/native-chat/prompt-suggestions/prompt-suggestion-predictor-config'
-import { ApiProviderAccountError } from '../../../shared/agent-accounts/api-provider-account'
-import { isApiProviderHome } from '../../providers/accounts/api-provider/api-provider-home-marker'
+import { ApiProviderAccountError } from '#shared/agent-accounts/api-provider-account'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { applyClaudeLaunchPreparation } from '../../claude-accounts/runtime-auth/environment'
 import { inheritWindowsDiscoveryPath } from '../../pty/environment/windows-app-path'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../text-generation/execution/commit-message-agent-environment'

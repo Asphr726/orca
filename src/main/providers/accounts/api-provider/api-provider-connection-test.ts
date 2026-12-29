@@ -3,7 +3,6 @@ import type {
   ApiProviderTestResult
 } from '#shared/agent-accounts/api-provider-account'
 import { isPlainRecord } from '#shared/validation/plain-record'
-import { cancelUnreadResponseBody } from '../../../lib/unread-response-body'
 import { getMainHttpClient } from '../../../network/http-client'
 
 const MODELS_TIMEOUT_MS = 15_000
@@ -126,7 +125,7 @@ export async function testApiProviderConnection(
         ? { status: 'ok', checked: 'message' }
         : { status: 'failed', httpStatus }
     }
-    await cancelUnreadResponseBody(response)
+    await response.body?.cancel().catch(() => {})
     if (response.type === 'opaqueredirect' || (httpStatus >= 300 && httpStatus < 400)) {
       return { status: 'redirected', httpStatus }
     }

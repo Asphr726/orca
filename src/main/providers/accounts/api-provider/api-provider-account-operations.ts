@@ -16,7 +16,10 @@ import {
   type UpdateApiProviderAccountInput
 } from '#shared/agent-accounts/api-provider-account'
 import { apiProviderHomeMatches } from './api-provider-account-check'
-import { apiProviderKeyAccount, type ApiProviderAccountRecord } from './api-provider-home-marker'
+import {
+  apiProviderKeyAccount,
+  type ApiProviderAccountRecord
+} from '#shared/agent-accounts/api-provider-home'
 import {
   apiProviderKeyStore,
   forgetApiProviderKey,

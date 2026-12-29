@@ -1,3 +1,4 @@
+import { readApiProviderRefusalCode } from '#shared/agent-accounts/api-provider-account'
 import { BotToolAddressError } from '#shared/bot-tool-sign-in'
 import { BotFailureError } from '../../../../shared/bots/core/bot-failure-copy'
 import { HostCopyError } from '../../../../shared/host-copy/host-copy-error'
@@ -221,6 +222,10 @@ export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknow
     error instanceof RecipeWorkspaceRemovalError
   ) {
     return errorResponse(id, meta, error.code, message, 'data' in error ? error.data : undefined)
+  }
+  const apiProviderRefusal = readApiProviderRefusalCode(error)
+  if (apiProviderRefusal) {
+    return errorResponse(id, meta, 'runtime_error', message, { apiProviderRefusal })
   }
   if (
     error instanceof BranchSwitchCollisionError ||

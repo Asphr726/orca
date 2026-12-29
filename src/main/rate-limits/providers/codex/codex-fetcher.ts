@@ -39,10 +39,8 @@ import {
   runCodexAppServerProbe,
   supplementBackendMetadata
 } from './codex-app-server-spawn'
-import {
-  API_PROVIDER_USAGE_MESSAGE,
-  isApiProviderHome
-} from '../../../providers/accounts/api-provider/api-provider-home-marker'
+import { API_PROVIDER_USAGE_MESSAGE } from '#shared/agent-accounts/api-provider-account'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { codexUnavailable, stoppedWslHomeRefusal } from './codex-rate-limit-unavailable'
 import { readUnselectedSystemDefaultCodexUsage } from './codex-usage-routing'
 

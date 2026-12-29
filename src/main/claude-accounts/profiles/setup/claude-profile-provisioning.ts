@@ -6,7 +6,7 @@ import {
   API_PROVIDER_ACCOUNT_FILE,
   CLAUDE_API_PROVIDER_MERGED_DIR,
   CLAUDE_API_PROVIDER_SETTINGS_FILE
-} from '../../../../shared/agent-accounts/claude/claude-api-provider-files'
+} from '#shared/agent-accounts/claude/claude-api-provider-files'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { updateClaudeGlobalConfig } from '../../../claude/configuration/claude-folder-trust-file'
 import { resolveClaudeGlobalConfigFileAsync } from '../../../claude/configuration/claude-folder-trust-file-async'

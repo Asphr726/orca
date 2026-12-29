@@ -25,7 +25,7 @@ import {
   type ClaudeChildEnvSources,
   type ClaudeEnvDeps
 } from './claude-structured-child-env'
-import { apiProviderHomeRevision } from '../../../providers/accounts/api-provider/api-provider-home-marker'
+import { apiProviderHomeRevision } from '#shared/agent-accounts/api-provider-home'
 import { withClaudeArtifactChoice } from './claude-artifact-env'
 import { CLAUDE_DEFAULT_SETTING_SOURCES, claudeDiscoveryOptions } from './claude-discovery-options'
 import { claudeInChromeDefaultArgs } from '../../configuration/claude-in-chrome-default'

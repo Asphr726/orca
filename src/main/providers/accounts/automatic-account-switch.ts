@@ -11,7 +11,7 @@ import {
   readAutomaticAccountSwitchHandledCuts,
   type AutomaticAccountSwitchSettings
 } from '../../../shared/settings/host-owned-settings'
-import { switchesToApiAccounts } from '../../../shared/agent-accounts/switch-destination'
+import { switchesToApiAccounts } from '#shared/agent-accounts/switch-destination'
 import { readPausedAccountIds } from '../../../shared/settings/paused-accounts'
 import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
@@ -25,7 +25,7 @@ import {
   hasClaudeNonSubscriptionSettingsEnv,
   type RecoveryTranscriptReader
 } from './account-recovery-history'
-import { isApiProviderHome } from './api-provider/api-provider-home-marker'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { recordManagedSourceCooldowns } from './automatic-switch-source-recording'
 import { claudeRecoveryLogin } from './next-account-sign-in'
 import { standingRefusals } from './account-refusals'

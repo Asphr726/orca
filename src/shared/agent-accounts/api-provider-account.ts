@@ -7,7 +7,17 @@ export type ManagedAccountApiProvider = {
   keyRevision: string
 }
 
-export type ManagedAccountApiProviderSummary = Pick<ManagedAccountApiProvider, 'baseUrl' | 'model'>
+export type ManagedAccountApiProviderSummary = Pick<
+  ManagedAccountApiProvider,
+  'baseUrl' | 'model'
+> & {
+  /** Its key or its configuration is gone, so it cannot run until it is edited and saved again. */
+  broken?: true
+}
+
+/** The usage error of an API account's reading. */
+export const API_PROVIDER_USAGE_MESSAGE =
+  'Billed by the API provider, which reports no usage limits.'
 
 export type AddApiProviderAccountInput = {
   name: string
@@ -86,11 +96,55 @@ export const API_PROVIDER_ACCOUNT_ERROR_MESSAGES: Record<ApiProviderAccountError
 export const API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE =
   'This account uses an API key and has no sign-in. Edit the account to change its key.'
 
-export class ApiProviderAccountError extends Error {
+/** Refusals outside the add, edit and test calls, which answer with a code of their own. */
+export type ApiProviderRefusalCode =
+  | ApiProviderAccountErrorCode
+  | 'no-sign-in'
+  | 'paid-account-remote'
+  | 'thread-account-gone'
+
+export const API_PROVIDER_REFUSAL_MESSAGES: Record<ApiProviderRefusalCode, string> = {
+  ...API_PROVIDER_ACCOUNT_ERROR_MESSAGES,
+  'no-sign-in': API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE,
+  'paid-account-remote':
+    'This account is billed by its API provider. Select it on the computer that runs Orca.',
+  'thread-account-gone':
+    'This Codex session ran on an API provider account that is no longer in Orca, so it was not resumed on another account.'
+}
+
+export type ApiProviderRefusalData = { apiProviderRefusal: ApiProviderRefusalCode }
+
+export class ApiProviderRefusalError extends Error {
+  readonly data: ApiProviderRefusalData
+
+  constructor(code: ApiProviderRefusalCode) {
+    super(API_PROVIDER_REFUSAL_MESSAGES[code])
+    this.name = 'ApiProviderRefusalError'
+    this.data = { apiProviderRefusal: code }
+  }
+}
+
+export class ApiProviderAccountError extends ApiProviderRefusalError {
   constructor(readonly code: ApiProviderAccountErrorCode) {
-    super(API_PROVIDER_ACCOUNT_ERROR_MESSAGES[code])
+    super(code)
     this.name = 'ApiProviderAccountError'
   }
+}
+
+/** RPC keeps the code in the error's data. Electron keeps only the text, behind a prefix of its own. */
+export function readApiProviderRefusalCode(error: unknown): ApiProviderRefusalCode | null {
+  const data = error instanceof Error && 'data' in error ? error.data : undefined
+  const sent =
+    typeof data === 'object' && data !== null && 'apiProviderRefusal' in data
+      ? data.apiProviderRefusal
+      : undefined
+  const text = error instanceof Error ? error.message : String(error)
+  for (const code of Object.keys(API_PROVIDER_REFUSAL_MESSAGES) as ApiProviderRefusalCode[]) {
+    if (sent === code || text.trimEnd().endsWith(API_PROVIDER_REFUSAL_MESSAGES[code])) {
+      return code
+    }
+  }
+  return null
 }
 
 /** Electron keeps only an error's text over IPC, so these calls answer with the code instead. */
@@ -166,10 +220,19 @@ export function sameApiProviderOrigin(a: string, b: string): boolean {
   return new URL(a).origin === new URL(b).origin
 }
 
-export function apiProviderSummary(apiProvider: ManagedAccountApiProvider | undefined): {
+export function apiProviderSummary(
+  apiProvider: ManagedAccountApiProvider | undefined,
+  broken = false
+): {
   apiProvider?: ManagedAccountApiProviderSummary
 } {
   return apiProvider
-    ? { apiProvider: { baseUrl: apiProvider.baseUrl, model: apiProvider.model } }
+    ? {
+        apiProvider: {
+          baseUrl: apiProvider.baseUrl,
+          model: apiProvider.model,
+          ...(broken ? { broken: true as const } : {})
+        }
+      }
     : {}
 }

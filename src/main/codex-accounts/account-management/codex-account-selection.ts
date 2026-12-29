@@ -1,3 +1,4 @@
+import { checkApiProviderKeys } from '../../providers/accounts/api-provider/api-provider-account-check'
 import { bindCodexUser, codexLoginFields, savedCodexUser } from '../credentials/saved-codex-user'
 import { assertApiProviderAccountReady } from '../../providers/accounts/api-provider/api-provider-account-check'
 import { removeApiProviderKeyOf } from '../../providers/accounts/api-provider/api-provider-account-operations'
@@ -42,7 +43,7 @@ import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-sy
 import {
   AUTOMATIC_API_SWITCH_OFF_MESSAGE,
   switchesToApiAccounts
-} from '../../../shared/agent-accounts/switch-destination'
+} from '#shared/agent-accounts/switch-destination'
 
 type CodexAccountSelectionDependencies = {
   store: Store
@@ -71,6 +72,7 @@ export class CodexAccountSelection {
   }
 
   async snapshot(): Promise<CodexRateLimitAccountsState> {
+    await checkApiProviderKeys('codex', this.dependencies.store.getSettings().codexManagedAccounts)
     const settings = this.dependencies.store.getSettings()
     const selection = normalizeCodexRuntimeSelection(settings)
     return {

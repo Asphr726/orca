@@ -13,7 +13,7 @@ import {
   type ApiProviderAccountHost,
   type SavedApiProviderAccount
 } from './api-provider-account-operations'
-import { apiProviderHomeRevision } from './api-provider-home-marker'
+import { apiProviderHomeRevision } from '#shared/agent-accounts/api-provider-home'
 import { installApiProviderKeyStore } from './api-provider-key-store'
 import { writeClaudeApiProviderHome } from './claude-api-provider-home'
 import { writeCodexApiProviderHome } from './codex-api-provider-home'

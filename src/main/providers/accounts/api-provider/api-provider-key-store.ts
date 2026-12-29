@@ -4,7 +4,7 @@ import {
   isKeychainNotFoundError,
   readKeychainPassword
 } from '../../../macos-keychain/generic-password'
-import { API_PROVIDER_KEYCHAIN_SERVICE } from './api-provider-home-marker'
+import { API_PROVIDER_KEYCHAIN_SERVICE } from '#shared/agent-accounts/api-provider-home'
 
 const KEY_WRITE_TIMEOUT_MS = 15_000
 // `security -i` cuts a longer line in two; the longest accepted key stays well below.

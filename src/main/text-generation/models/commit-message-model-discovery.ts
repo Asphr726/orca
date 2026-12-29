@@ -1,4 +1,4 @@
-import { withClaudeApiProviderSettings } from '../../../shared/agent-accounts/claude/claude-api-provider-launch-settings'
+import { withClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { StringDecoder } from 'node:string_decoder'
 import { isMissingProviderExecutable } from '../../provider-process/provider-executable-missing'
 import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'

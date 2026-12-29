@@ -22,10 +22,8 @@ import { withUsageReadingAccount } from '../usage-reading-account'
 import { resolveLoginShellEnvironment } from '../../../shell-environment/login-shell-environment'
 import { findCopiedSystemDefaultMismatch } from './claude-copied-system-default'
 import { claudeUsesNonSubscriptionAuth } from './claude-non-subscription-auth'
-import {
-  API_PROVIDER_USAGE_MESSAGE,
-  isApiProviderHome
-} from '../../../providers/accounts/api-provider/api-provider-home-marker'
+import { API_PROVIDER_USAGE_MESSAGE } from '#shared/agent-accounts/api-provider-account'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import * as A from './claude-usage-admission'
 import * as H from './claude-usage-holds'
 

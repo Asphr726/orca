@@ -1,3 +1,4 @@
+import { apiProviderSummary } from '#shared/agent-accounts/api-provider-account'
 import type {
   ClaudeManagedAccount,
   ClaudeManagedAccountSummary,
@@ -32,7 +33,7 @@ import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-sy
 import {
   AUTOMATIC_API_SWITCH_OFF_MESSAGE,
   switchesToApiAccounts
-} from '../../../shared/agent-accounts/switch-destination'
+} from '#shared/agent-accounts/switch-destination'
 import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '../../../shared/agent-accounts/claude/claude-sign-in-link'
 import {
   accountHoldsNoLogin,
@@ -46,6 +47,7 @@ import {
 
 import {
   apiProviderHomeMatches,
+  isApiProviderAccountBroken,
   assertApiProviderAccountReady
 } from '../../providers/accounts/api-provider/api-provider-account-check'
 import { removeApiProviderKeyOf } from '../../providers/accounts/api-provider/api-provider-account-operations'
@@ -148,7 +150,14 @@ export class ClaudeAccountSelection {
       return { ...this.savedSummary(account), home }
     }
     if (account.apiProvider) {
-      const summary = { ...this.savedSummary(account), home }
+      const summary = {
+        ...this.savedSummary(account),
+        ...apiProviderSummary(
+          account.apiProvider,
+          isApiProviderAccountBroken('claude', home, account)
+        ),
+        home
+      }
       return apiProviderHomeMatches('claude', home, account)
         ? summary
         : { ...summary, needsSignIn: true }

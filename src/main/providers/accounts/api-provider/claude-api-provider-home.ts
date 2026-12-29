@@ -5,15 +5,15 @@ import { CLAUDE_API_PROVIDER_SETTINGS_FILE } from '#shared/agent-accounts/claude
 import { mergeClaudeApiProviderSettings } from '#shared/agent-accounts/claude/claude-api-provider-launch-settings'
 import { quotePosixShell } from '#shared/shell/launch/shell-argument-quoting'
 import { isPlainRecord } from '#shared/validation/plain-record'
+import { writeApiProviderHome } from './api-provider-home-marker'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
 import {
   API_PROVIDER_KEYCHAIN_SERVICE,
   apiProviderHomeOf,
   readApiProviderHome,
-  writeApiProviderHome,
   type ApiProviderAccountRecord,
   type ApiProviderHome
-} from './api-provider-home-marker'
+} from '#shared/agent-accounts/api-provider-home'
 
 const ACCOUNT_MODEL_ENV = [
   'ANTHROPIC_MODEL',

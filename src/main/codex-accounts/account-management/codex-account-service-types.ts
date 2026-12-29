@@ -1,3 +1,4 @@
+import { isApiProviderAccountBroken } from '../../providers/accounts/api-provider/api-provider-account-check'
 import {
   getManagedAccountDisplayName,
   type ManagedAccountDisplayNames
@@ -76,7 +77,10 @@ export function toCodexManagedAccountSummary(
   return {
     id: account.id,
     email: account.email,
-    ...apiProviderSummary(account.apiProvider),
+    ...apiProviderSummary(
+      account.apiProvider,
+      isApiProviderAccountBroken('codex', account.managedHomePath, account)
+    ),
     ...(displayName ? { displayName } : {}),
     managedHomeRuntime: account.managedHomeRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,

@@ -10,7 +10,7 @@ import type {
   ApiProviderTestResult,
   TestApiProviderAccountInput,
   UpdateApiProviderAccountInput
-} from '../../../shared/agent-accounts/api-provider-account'
+} from '#shared/agent-accounts/api-provider-account'
 import type { ClaudeHostSelectionChange } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
 import type { AntigravityAccountSelectionChange } from '../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { CodexConfigSyncStatus } from '../../../shared/agent-accounts/codex/codex-config-sync-types'

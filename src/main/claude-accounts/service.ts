@@ -1,3 +1,4 @@
+import { checkApiProviderKeys } from '../providers/accounts/api-provider/api-provider-account-check'
 import { prefetchDefaultLogin, type ListingRouter } from './selection/claude-listing-logins'
 import type {
   ClaudeAccountSignIn,
@@ -129,6 +130,7 @@ export class ClaudeAccountService {
     }
     // Warm the cache, but recheck managed logins before selection can persist metadata.
     await Promise.allSettled([
+      checkApiProviderKeys('claude', accounts),
       ...accounts
         .filter((account) => account.managedAuthRuntime !== 'wsl' && !account.apiProvider)
         .map(async ({ id }) => {

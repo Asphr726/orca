@@ -2,7 +2,7 @@ import { savedCodexUser } from './saved-codex-user'
 import { hasChatGptCredential, isNonEmptyString } from './codex-credential-fields'
 import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { type CodexAuthIdentity, readCodexAuthIdentity } from './codex-auth-identity'
-import { isApiProviderHome } from '../../providers/accounts/api-provider/api-provider-home-marker'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
