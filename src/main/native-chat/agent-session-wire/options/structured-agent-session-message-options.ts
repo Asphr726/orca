@@ -22,7 +22,7 @@ import type { AgentSessionExecutionOptions } from '../../../../shared/agent-sess
 export async function waitsForCodexTurnOptions(
   record: Pick<
     AgentSessionRecord,
-    'provider' | 'sessionId' | 'providerSwitchedAtFence' | 'options'
+    'provider' | 'sessionId' | 'providerSwitchedAtFence' | 'options' | 'launchedAccount'
   > | null,
   journal: AgentSessionJournal,
   next: AgentJournalSubmission,
@@ -131,13 +131,16 @@ export async function codexSteerDelivery(
 /** Whether a card's Codex choices differ from any send still opening a turn, which it would join
  *  as a steer. Identical choices resolve alike, so only those may hand over before it opens. */
 export function codexChoicesDifferFromOpeningSends(
-  record: Pick<AgentSessionRecord, 'providerSwitchedAtFence'> | null,
+  record: Pick<AgentSessionRecord, 'providerSwitchedAtFence' | 'launchedAccount'> | null,
   options: AgentSessionExecutionOptions | undefined,
   opening: readonly AgentJournalSubmission[]
 ): boolean {
   const choices = codexMessageInputOptions(options ?? {})
   // The saved options can change after an opener left, so they do not say what it runs on.
-  const switched = { providerSwitchedAtFence: record?.providerSwitchedAtFence }
+  const switched = {
+    providerSwitchedAtFence: record?.providerSwitchedAtFence,
+    launchedAccount: record?.launchedAccount
+  }
   return opening.some((submission) => {
     const opener = codexMessageInputOptions(
       effectiveHandoverExecutionOptions(switched, submission) ?? {}

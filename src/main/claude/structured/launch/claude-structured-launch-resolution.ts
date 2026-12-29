@@ -1,3 +1,4 @@
+import { apiProviderChatLaunch } from '#shared/agent-accounts/api-provider-chat-move'
 import { claudeBotSessionOptions } from './claude-bot-session-options'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import {
@@ -277,6 +278,7 @@ export function claudeStructuredLaunchPart(
         account: accountRecipe.route === 'managed' ? 'managed' : 'system',
         accountRecipe,
         ...(apiProviderRevision ? { apiProviderRevision } : {}),
+        ...apiProviderChatLaunch(record, launchHome),
         options: {
           ...CLAUDE_STRUCTURED_BASE_OPTIONS,
           ...permission,

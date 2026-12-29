@@ -300,3 +300,22 @@ it('restores a large command output once, then picks up its late reply', async (
   expect((await c.texts()).at(-1)).toBe('assistant:answer 0')
   expect(await tool()).toEqual(saved)
 })
+
+it('imports only the new turns of a copied thread after the turns the chat already shows', async () => {
+  const c = await chat({ now: 1_700_000_000_000 })
+  await c.open([turn(0), turn(1)])
+  await c.open([turn(0), turn(1), turn(2)], {
+    threadId: 'thread-copy',
+    inheritedThreadIds: [THREAD]
+  })
+  await c.reopen()
+  expect(await c.texts()).toEqual([
+    'user:ask 0',
+    'assistant:answer 0',
+    'user:ask 1',
+    'assistant:answer 1',
+    '(continued-outside)',
+    'user:ask 2',
+    'assistant:answer 2'
+  ])
+})

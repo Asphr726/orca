@@ -29,6 +29,9 @@ import {
   hasReplayAccountIdentity,
   replayAccountIdentityCurrent
 } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-replay-identity'
+import type { ApiProviderChatLaunch } from '#shared/agent-accounts/api-provider-chat-move'
+import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
+import { API_PROVIDER_ACCOUNT_FILE } from '#shared/agent-accounts/claude/claude-api-provider-files'
 import { CODEX_STRUCTURED_AGENT } from './codex-structured-agent-definition'
 
 export type NamedCheck = Pick<CodexPreparedLaunchAccount, 'checkNamed'>
@@ -99,7 +102,7 @@ export function codexRunAccount(
     codexHome: string | null
     launchAccount?: CodexLaunchAccountBinding
     checkNamed?: () => Promise<void>
-  },
+  } & ApiProviderChatLaunch,
   connection?: Pick<CodexAppServerConnection, 'relay' | 'launchAccount'>
 ): AgentSessionLaunchAccountProof {
   if (connection?.relay?.reattached === true || connection?.relay?.rebuilt === true) {
@@ -117,7 +120,9 @@ export function codexRunAccount(
     ...(codexHome
       ? { accountHome: agentSessionAccountHome(CODEX_STRUCTURED_AGENT, codexHome) }
       : {}),
-    ...(route === 'managed' && binding?.accountId ? { accountId: binding.accountId } : {})
+    ...(route === 'managed' && binding?.accountId ? { accountId: binding.accountId } : {}),
+    ...(launch.apiModel ? { apiProvider: true as const } : {}),
+    ...(launch.changesProvider ? { changesProvider: true as const } : {})
   }
 }
 
@@ -173,7 +178,8 @@ export async function codexReplayAccount(launch: ReplayLaunch): Promise<AgentSes
   const system = getSystemCodexHomePath()
   const files = [
     ...new Set([
-      join(path, 'auth.json'),
+      // An API account has no login file; its marker names the key and address instead.
+      join(path, isApiProviderHome(path) ? API_PROVIDER_ACCOUNT_FILE : 'auth.json'),
       ...[path, system].flatMap((home) =>
         ['config.toml', 'hooks.json'].map((leaf) => join(home, leaf))
       )

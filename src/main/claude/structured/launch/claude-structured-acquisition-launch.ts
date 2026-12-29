@@ -1,3 +1,4 @@
+import { withoutProviderModel } from '#shared/agent-session/options/protocol/agent-session-execution-options'
 import { homedir } from 'node:os'
 import { resolveClaudeDefaultHome } from '../../../claude-accounts/profiles/claude-profile-paths'
 import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
@@ -182,9 +183,11 @@ export async function resolveClaudeAcquisitionLaunch(args: {
     ) {
       throw launchAccountFencedError()
     }
+    const saved =
+      launch.changesProvider && input.options ? withoutProviderModel(input.options) : input.options
     // Saved effort waits out the version probe: a guess fails an old CLI's launch or defers effort.
     const effortFlag =
-      input.options?.effort === undefined
+      saved?.effort === undefined
         ? 'unknown'
         : await launch.cliFlag(CLAUDE_EFFORT_FLAG, CLAUDE_CLI_FLAG_PROBE_KILL_AFTER_MS)
     const flagSettingsControl = await launch.cliFlag(
@@ -195,10 +198,15 @@ export async function resolveClaudeAcquisitionLaunch(args: {
     acquisitions.assertCurrent(sessionId, attempt)
     const { sdkOptions, ...savedOptions } = claudeStructuredSpawnOptions({
       launch,
-      saved: input.options,
+      saved,
       effortFlag,
       flagSettingsControl
     })
+    // A resumed transcript names the model it last ran, which this account may not have.
+    const ownModel = launch.apiModel ?? (launch.changesProvider ? 'default' : undefined)
+    if (ownModel && sdkOptions.resume && !sdkOptions.model && !sdkOptions.extraArgs?.model) {
+      sdkOptions.model = ownModel
+    }
     // Each suggestion is a model request only this launch option stops, so no reader leaves it out.
     if (!callbacks.promptSuggestionsRead?.(sessionId)) {
       delete sdkOptions.promptSuggestions

@@ -164,4 +164,52 @@ describe('a native chat Codex start with a bot’s tools', () => {
       }
     ])
   })
+
+  it('continues a thread of the other provider as a copy, and starts nothing when the copy fails', async () => {
+    let copied = true
+    const server = codexAppServer(null, false, (method, params) => {
+      if (method === 'thread/read') {
+        return { thread: { id: 'thread-old', modelProvider: 'openai' } }
+      }
+      if (method === 'thread/resume') {
+        const text = 'Model provider `orca_api` not found'
+        throw new CodexAppServerRequestError(method, -32600, text, text, {
+          type: 'modelProviderNotConfigured',
+          modelProvider: 'orca_api'
+        })
+      }
+      if (method === 'thread/fork') {
+        if (!copied) {
+          throw new CodexAppServerRequestError(method, -32603, 'disk full', 'disk full')
+        }
+        return {
+          thread: { id: 'thread-copy', turns: [] },
+          modelProvider: params?.modelProvider ?? 'openai'
+        }
+      }
+      return undefined
+    })
+    const launch = { cwd: '/work', resumeThreadId: 'thread-old', supersedeIfUnsaved: true }
+    const toApi = { ...launch, apiModel: 'relay-model' }
+
+    expect(await openCodexThread(server.connection, toApi, null)).toMatchObject({
+      threadId: 'thread-copy',
+      forkedFromThreadId: 'thread-old'
+    })
+    expect(server.calls.at(-1)?.params).toMatchObject({
+      threadId: 'thread-old',
+      modelProvider: 'orca_api',
+      model: 'relay-model'
+    })
+    expect(await openCodexThread(server.connection, launch, null)).toMatchObject({
+      forkedFromThreadId: 'thread-old'
+    })
+    expect(server.calls.at(-1)?.params).not.toHaveProperty('modelProvider')
+
+    copied = false
+    for (const failing of [toApi, launch]) {
+      await expect(openCodexThread(server.connection, failing, null)).rejects.toThrow('disk full')
+    }
+    expect(server.calls.some((call) => call.method === 'thread/start')).toBe(false)
+  })
 })

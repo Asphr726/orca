@@ -23,6 +23,14 @@ export function readAgentSessionExecutionOptions(
   return parsed.success ? parsed.data : null
 }
 
+/** Drops the choices that only the provider they were made for can run. */
+export function withoutProviderModel<
+  T extends { model?: string; effort?: string; serviceTier?: string }
+>(options: T): Omit<T, 'model' | 'effort' | 'serviceTier'> {
+  const { model: _model, effort: _effort, serviceTier: _serviceTier, ...kept } = options
+  return kept
+}
+
 /** The options on the chat's model and effort, taken together: a stale effort may not fit the model. */
 export function withChatModel(
   options: Readonly<Record<string, string>> | undefined,

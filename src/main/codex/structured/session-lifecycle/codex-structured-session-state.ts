@@ -46,6 +46,11 @@ export type CodexStructuredLaunch = CodexBotLaunchOptions & {
   cwd: string
   codexHome: string | null
   resumeThreadId: string | null
+  /** See `ApiProviderChatLaunch`. */
+  apiModel?: string
+  changesProvider?: true
+  /** Earlier threads of this chat whose turns the resumed copy also lists. */
+  inheritedThreadIds?: readonly string[]
   /** Replace an unsaved thread created by this session; never supersede a proven resume. */
   supersedeIfUnsaved?: boolean
   permissionPolicy?: CodexStructuredPermissionPolicy

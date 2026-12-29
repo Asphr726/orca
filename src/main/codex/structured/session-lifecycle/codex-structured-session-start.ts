@@ -127,12 +127,15 @@ export async function openCodexStructuredSession(
     connection,
     subagentExecutions: start.subagentExecutions,
     assertCurrent: current,
+    ...(launch.inheritedThreadIds ? { inheritedThreadIds: launch.inheritedThreadIds } : {}),
     ...(deps.requestTimeoutMs !== undefined ? { timeoutMs: deps.requestTimeoutMs } : {})
   })
   if (
     !keptRunning &&
     translator &&
     input.events &&
+    // A copy just made holds only what this chat already shows.
+    !opened.forkedFromThreadId &&
     (returnedTurns.length > 0 || (launch.resumeThreadId !== null && !opened.supersededThreadId))
   ) {
     await waitForPromiseWithSignal(
@@ -299,7 +302,10 @@ export async function openCodexStructuredSession(
       ...(suffix ? { codexRolloutSuffix: suffix } : {}),
       ...(opened.supersededThreadId
         ? { resumed: false, supersedesThreadId: opened.supersededThreadId }
-        : { resumed: launch.resumeThreadId !== null }),
+        : {
+            resumed: launch.resumeThreadId !== null,
+            ...(opened.forkedFromThreadId ? { forkedFromThreadId: opened.forkedFromThreadId } : {})
+          }),
       fence: input.fence,
       linkId: deps.mintLinkId?.(),
       observedAt: deps.now?.() ?? Date.now()

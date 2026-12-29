@@ -164,6 +164,8 @@ export function createClaudeSessionPublication(input: {
               CLAUDE_STRUCTURED_AGENT,
               input.launch.claudeConfigDir
             ),
+            ...(input.launch.apiModel ? { apiProvider: true as const } : {}),
+            ...(input.launch.changesProvider ? { changesProvider: true as const } : {}),
             ...(input.launch.accountRecipe
               ? {
                   accountAcquisition: {

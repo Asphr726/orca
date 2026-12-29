@@ -1,5 +1,6 @@
 import {
   readAgentSessionExecutionOptions,
+  withoutProviderModel,
   type AgentSessionExecutionOptions
 } from '#shared/agent-session/options/protocol/agent-session-execution-options'
 import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
@@ -164,9 +165,13 @@ export function cancelledDispatch(
   }
 }
 
-/** A message from before a switch leaves the old agent's options for those saved with the new one. */
+/** A message from before a switch leaves the old agent's options for those saved with the new one,
+ *  and one from before a move onto or off an API account leaves that provider's model. */
 export function effectiveHandoverExecutionOptions(
-  record: Pick<AgentSessionRecord, 'providerSwitchedAtFence' | 'options'> | null | undefined,
+  record:
+    | Pick<AgentSessionRecord, 'providerSwitchedAtFence' | 'options' | 'launchedAccount'>
+    | null
+    | undefined,
   submission: { fence: number; targetSelection?: unknown; options?: AgentSessionExecutionOptions }
 ): AgentSessionExecutionOptions | undefined {
   const switched =
@@ -175,8 +180,12 @@ export function effectiveHandoverExecutionOptions(
   const ext =
     isStructuredAgentSessionTargetSelection(submission.targetSelection) &&
     isExternalStagedTarget(submission.targetSelection)
-  return switched && (!submission.targetSelection || ext)
-    ? (readAgentSessionExecutionOptions(record.options) ?? undefined)
+  if (switched && (!submission.targetSelection || ext)) {
+    return readAgentSessionExecutionOptions(record.options) ?? undefined
+  }
+  const otherProvider = submission.fence < (record?.launchedAccount?.modelsSinceFence ?? 0)
+  return otherProvider && submission.options
+    ? withoutProviderModel(submission.options)
     : submission.options
 }
 

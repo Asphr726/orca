@@ -15,16 +15,24 @@ import {
   waitForCodexWriterRelease
 } from '../../app-server/codex-thread-closings'
 import type { CodexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
+import { errorMessage } from '#shared/errors/error-message'
+import { CODEX_API_PROVIDER_ID } from '../../../providers/accounts/api-provider/codex-api-provider-config'
+import { readCodexJournalRecord } from '../journal/codex-structured-journal-translation-values'
 import { readCodexThreadId } from '../../app-server/codex-structured-thread-facts'
 import {
   readCodexSandboxPolicy,
   type CodexSandboxPolicy
 } from '../launch/codex-structured-sandbox-policy'
 
+/** Codex's built-in provider, which a ChatGPT login or an OpenAI key in the home pays for. */
+const CODEX_LOGIN_PROVIDER_ID = 'openai'
+
 export type CodexOpenedThread = {
   threadId: string
   reportedPermissionMode?: string | null
   supersededThreadId?: string
+  /** This thread continues a copy of that one, which its own provider could not continue here. */
+  forkedFromThreadId?: string
   thread?: Record<string, unknown>
   historyMode?: 'legacy' | 'paginated'
   model?: string
@@ -90,6 +98,24 @@ function isCodexStuckWriterError(
   )
 }
 
+/** A login's home does not know the provider an API account's threads are saved with. */
+function isCodexApiThreadError(error: unknown): error is CodexAppServerRequestError {
+  return (
+    isCodexAppServerRequestError(error) &&
+    error.method === 'thread/resume' &&
+    readCodexJournalRecord(error.data).type === 'modelProviderNotConfigured' &&
+    readCodexJournalRecord(error.data).modelProvider === CODEX_API_PROVIDER_ID
+  )
+}
+
+function accountMoveRefusal(detail: string, cause?: unknown): Error {
+  const words = `Codex could not continue this chat on the selected account, so nothing was sent. Select the account it ran on before to continue it. ${detail}`
+  return withProviderDiagnostic(
+    Object.assign(new AgentSessionAcquisitionRefusal(words), { cause }),
+    providerDiagnostic(words, 'log')
+  )
+}
+
 /** Set keys merge after Codex's inheritance filter, preserving Orca identity under inherit = core. */
 function shellEnvironmentSetConfig(
   env: Record<string, string> | undefined
@@ -111,6 +137,8 @@ export async function openCodexThread(
     permissionPolicy?: CodexStructuredPermissionPolicy
     /** Avoid a duplicate base prompt caused by switching models on the first turn. */
     model?: string
+    /** Set when the home is an API account's: the model it runs when the chat has none. */
+    apiModel?: string
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
     developerInstructions?: string
@@ -145,14 +173,49 @@ export async function openCodexThread(
     )
   }
   let supersededThreadId: string | undefined
+  let forkedFromThreadId: string | undefined
   let opened: unknown
+  const apiModel = launch.apiModel && (launch.model ?? launch.apiModel)
+  const fork = async (threadId: string): Promise<unknown> => {
+    throwIfSignalAborted(signal)
+    const model = apiModel ?? launch.model
+    forkedFromThreadId = threadId
+    return connection
+      .request(
+        'thread/fork',
+        {
+          threadId,
+          ...threadSettings,
+          threadSource: 'user',
+          excludeTurns: true,
+          ...(apiModel ? { modelProvider: CODEX_API_PROVIDER_ID } : {}),
+          ...(model ? { model } : {})
+        },
+        { timeoutMs }
+      )
+      .catch((error: unknown) => {
+        throwIfSignalAborted(signal)
+        throw accountMoveRefusal(errorMessage(error), error)
+      })
+  }
+  // A thread keeps the provider it was saved with, whichever home resumes it.
+  const savedProvider =
+    resumeThreadId && apiModel
+      ? await connection
+          .request('thread/read', { threadId: resumeThreadId, includeTurns: false }, { timeoutMs })
+          .then((read) => readCodexJournalRecord(readCodexJournalRecord(read).thread).modelProvider)
+          .catch(() => undefined)
+      : undefined
   if (!resumeThreadId) {
     opened = await startThread()
+  } else if (savedProvider === CODEX_LOGIN_PROVIDER_ID) {
+    opened = await fork(resumeThreadId)
   } else {
     // Omitting model preserves the resumed thread's model, provider and effort.
     const resumeParams = {
       threadId: resumeThreadId,
-      ...threadSettings
+      ...threadSettings,
+      ...(savedProvider === CODEX_API_PROVIDER_ID ? { model: apiModel } : {})
     }
     const requestResume = (): Promise<unknown> => {
       throwIfSignalAborted(signal)
@@ -226,30 +289,41 @@ export async function openCodexThread(
           providerDiagnostic(error.providerDiagnostic?.text ?? error.message, 'log')
         )
       }
-      if (!isCodexNoRolloutError(error, resumeThreadId)) {
-        throw error
+      if (!apiModel && isCodexApiThreadError(error)) {
+        opened = await fork(resumeThreadId)
+      } else {
+        if (!isCodexNoRolloutError(error, resumeThreadId)) {
+          throw error
+        }
+        if (!launch.supersedeIfUnsaved || evidence.archived) {
+          throw withProviderDiagnostic(
+            Object.assign(
+              new AgentSessionAcquisitionRefusal(error.message, 'savedConversationMissing'),
+              { cause: error }
+            ),
+            providerDiagnostic(error.providerDiagnostic?.text ?? error.message, 'log')
+          )
+        }
+        supersededThreadId = resumeThreadId
+        opened = await startThread()
       }
-      if (!launch.supersedeIfUnsaved || evidence.archived) {
-        throw withProviderDiagnostic(
-          Object.assign(
-            new AgentSessionAcquisitionRefusal(error.message, 'savedConversationMissing'),
-            { cause: error }
-          ),
-          providerDiagnostic(error.providerDiagnostic?.text ?? error.message, 'log')
-        )
-      }
-      supersededThreadId = resumeThreadId
-      opened = await startThread()
     }
   }
   const threadId = readCodexThreadId(opened)
   if (!threadId) {
     throw new Error('codex app-server did not name the thread it opened')
   }
-  if (supersededThreadId === undefined && resumeThreadId && threadId !== resumeThreadId) {
+  const replaced = supersededThreadId ?? forkedFromThreadId
+  if (replaced === undefined && resumeThreadId && threadId !== resumeThreadId) {
     throw new Error(`codex app-server resumed ${threadId} instead of ${resumeThreadId}`)
   }
+  if (forkedFromThreadId === threadId) {
+    throw accountMoveRefusal('Codex returned the same conversation instead of a copy.')
+  }
   const result = opened as Record<string, unknown>
+  if (apiModel && result.modelProvider === CODEX_LOGIN_PROVIDER_ID) {
+    throw accountMoveRefusal('Codex opened it on the ChatGPT provider.')
+  }
   const thread =
     typeof result.thread === 'object' && result.thread !== null
       ? (result.thread as Record<string, unknown>)
@@ -266,6 +340,7 @@ export async function openCodexThread(
     threadId,
     reportedPermissionMode: reportedCodexPermissionMode(result),
     ...(supersededThreadId === undefined ? {} : { supersededThreadId }),
+    ...(forkedFromThreadId === undefined ? {} : { forkedFromThreadId }),
     thread,
     ...(ephemeral ? { ephemeral: true as const } : {}),
     ...(thread.historyMode === 'legacy' || thread.historyMode === 'paginated'

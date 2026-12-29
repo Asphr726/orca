@@ -40,6 +40,7 @@ import { spawnOf } from './codex-kept-spawns'
 export async function catchUpCodexThread(input: {
   connection: Pick<CodexAppServerConnection, 'request' | 'relay'>
   threadId: string
+  inheritedThreadIds?: readonly string[]
   returnedTurns?: readonly unknown[]
   paginate?: boolean
   /** The server kept running since the chat last saw it: its running turns are still running. */
@@ -79,7 +80,17 @@ export async function catchUpCodexThread(input: {
     timeoutMs: input.timeoutMs ?? DEFAULT_CODEX_REQUEST_TIMEOUT_MS,
     ...(input.logger ? { logger: input.logger } : {}),
     readView: (history, signal) =>
-      viewOf(history, threadId, signal, !!helper, !!onHelperCards, rebuild, undefined, relay),
+      viewOf(
+        history,
+        threadId,
+        signal,
+        !!helper,
+        !!onHelperCards,
+        rebuild,
+        undefined,
+        relay,
+        helper ? undefined : input.inheritedThreadIds
+      ),
     prepare: async ({ view: readView, history, signal, deadline, check, yieldTurn, warn }) => {
       limit = undefined
       const view = await readView()
@@ -183,7 +194,20 @@ export async function catchUpCodexThread(input: {
       const settled = unresolved.size !== view.unresolvedIds?.size
       if (!helper && (settled || history.cursor().sequence !== view.physicalCursor.sequence)) {
         const old = view.workingHelpers
-        Object.assign(view, await viewOf(history, threadId, signal, false, false, rebuild, old))
+        Object.assign(
+          view,
+          await viewOf(
+            history,
+            threadId,
+            signal,
+            false,
+            false,
+            rebuild,
+            old,
+            undefined,
+            input.inheritedThreadIds
+          )
+        )
       }
       // A helper spawned with its parent's context lists the parent's turns too: they aren't its own.
       if (input.helper?.inherited?.size) {
@@ -292,7 +316,13 @@ export function codexOpenCatchUps(
   signal: AbortSignal,
   shared: Pick<
     CodexCatchUpInput,
-    'connection' | 'sessionId' | 'subagentExecutions' | 'assertCurrent' | 'timeoutMs' | 'logger'
+    | 'connection'
+    | 'sessionId'
+    | 'subagentExecutions'
+    | 'assertCurrent'
+    | 'timeoutMs'
+    | 'logger'
+    | 'inheritedThreadIds'
   >
 ) {
   return (

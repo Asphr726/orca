@@ -1,3 +1,4 @@
+import { withoutProviderModel } from '#shared/agent-session/options/protocol/agent-session-execution-options'
 import { agentSessionAccountHomePath } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
 import * as accounts from '../launch/codex-structured-launch-account'
@@ -253,6 +254,11 @@ export async function acquireCodexStructuredSession(input: {
     if (launchAccount.kind === 'kept') {
       authRetirement.resetKeptCodexAttemptAuth(attempt)
     }
+    const kept = launchAccount.kind === 'kept'
+    const options =
+      launch.changesProvider && !kept && acquireInput.options
+        ? withoutProviderModel(acquireInput.options)
+        : acquireInput.options
     attempt.open = (openInput) => {
       const codexHome =
         launchAccount.kind === 'kept'
@@ -263,9 +269,10 @@ export async function acquireCodexStructuredSession(input: {
         {
           named,
           mcpApps,
-          input: acquireInput,
+          input: { ...acquireInput, options },
           deps,
-          launch: { ...launch, codexHome },
+          // A kept agent runs on the account it started with, whatever is selected now.
+          launch: { ...launch, codexHome, ...(kept ? { apiModel: undefined } : {}) },
           account,
           sessions,
           acquisitions,

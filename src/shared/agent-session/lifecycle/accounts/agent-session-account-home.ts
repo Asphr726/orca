@@ -106,6 +106,10 @@ export type AgentSessionLaunchedAccount = {
   accountId?: string
   /** Explicit payer classification; absent on legacy records written before this field existed. */
   route?: AgentSessionLaunchedAccountRoute
+  /** An API account: its provider bills, and its models are its own. */
+  apiProvider?: true
+  /** A model picked before this fence was picked for another account's provider. */
+  modelsSinceFence?: number
 }
 
 const MAX_LAUNCHED_ACCOUNT_ID_CHARS = 200
@@ -131,7 +135,11 @@ export function isAgentSessionLaunchedAccount(
     (!('accountId' in value) ||
       value.accountId === undefined ||
       isBoundedAccountString(value.accountId, MAX_LAUNCHED_ACCOUNT_ID_CHARS)) &&
-    (!('route' in value) || isOptionalLaunchedAccountRoute(value.route))
+    (!('route' in value) || isOptionalLaunchedAccountRoute(value.route)) &&
+    (!('apiProvider' in value) || value.apiProvider === undefined || value.apiProvider === true) &&
+    (!('modelsSinceFence' in value) ||
+      value.modelsSinceFence === undefined ||
+      Number.isSafeInteger(value.modelsSinceFence))
   )
 }
 

@@ -19,6 +19,8 @@ export type CodexHistoryRead = {
   savedSpawns?: boolean
   workingHelpers?: ReadonlyMap<string, string | null>
   blocked?: ReadonlySet<string>
+  /** Threads this one was copied from: their saved turns are its first ones, under other row keys. */
+  inheritedThreadIds?: readonly string[]
 }
 
 function cards({ db, prefix }: JournalSqlScope) {
@@ -80,7 +82,15 @@ function isImportedTurn(threadId: string, key: string, turnId: string, opener: s
 
 export function readJournalDomainCodexHistory(
   scope: JournalSqlScope,
-  { threadId, helper, helperCards, savedSpawns, workingHelpers, blocked }: CodexHistoryRead
+  {
+    threadId,
+    helper,
+    helperCards,
+    savedSpawns,
+    workingHelpers,
+    blocked,
+    inheritedThreadIds
+  }: CodexHistoryRead
 ): CodexHistoryJournalView {
   const { db, prefix, epoch } = scope
   const presence = readJournalDomainEntity(scope, { kind: 'has-items' })
@@ -93,6 +103,8 @@ export function readJournalDomainCodexHistory(
   /** A helper's turns by where their first saved row sits. */
   const helperTurnStarts = new Map<string, AgentJournalPosition>()
   const known = new Set<string>()
+  const inheritedThreads = new Set(inheritedThreadIds)
+  const inheritedTurns = new Set<string>()
   const nativePromptKeys = new Set<string>()
   const lifecycles = new Set<string>()
   const spawns = new Map<string, { id: string; label: string | null }[]>()
@@ -289,11 +301,27 @@ export function readJournalDomainCodexHistory(
       unresolvedIds.add(String(row.message_id))
     }
   }
+  for (const inherited of inheritedThreads) {
+    for (const row of db
+      .prepare(
+        `SELECT DISTINCT codex_turn_id FROM journal_items INDEXED BY journal_items_codex_turn
+        WHERE ${visible} AND codex_thread_id=? AND codex_turn_id IS NOT NULL`
+      )
+      .iterate(...prefix, inherited)) {
+      inheritedTurns.add(String(row.codex_turn_id))
+    }
+  }
+  for (const row of accepted) {
+    if (inheritedThreads.has(String(row.codex_thread_id))) {
+      inheritedTurns.add(String(row.codex_turn_id))
+    }
+  }
+  const ownsOrigin = (id: string): boolean => id === threadId || inheritedThreads.has(id)
   const origin = usableJournalHistoryOrigin(rawOrigin)
   const importedAt =
     origin?.kind === 'legacy_import' &&
     origin.providerHandle.kind === 'codex' &&
-    origin.providerHandle.threadId === threadId
+    ownsOrigin(origin.providerHandle.threadId)
       ? origin.importedAt
       : null
   const copy =
@@ -301,13 +329,17 @@ export function readJournalDomainCodexHistory(
     origin.unit === 'codex-turn' &&
     origin.agent === 'codex' &&
     origin.providerHandle.kind === 'codex' &&
-    origin.providerHandle.threadId === threadId
+    ownsOrigin(origin.providerHandle.threadId)
       ? origin
       : null
   return {
     ...helperState,
     helperQueue: recovery?.queue,
-    ...(copy ? { covered: nativeCopyIds(copy) } : {}),
+    ...(inheritedTurns.size > 0
+      ? { covered: new Set([...inheritedTurns, ...(copy ? nativeCopyIds(copy) : [])]) }
+      : copy
+        ? { covered: nativeCopyIds(copy) }
+        : {}),
     origin: rawOrigin,
     epoch,
     nativePromptKeys: new Set([...nativePromptKeys, ...captured.sort()]),

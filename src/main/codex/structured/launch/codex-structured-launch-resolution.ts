@@ -42,6 +42,7 @@ export { codexRunAccount } from './codex-structured-launch-account'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { apiProviderChatLaunch } from '#shared/agent-accounts/api-provider-chat-move'
 import { resolveCodexCommandAsync } from '../../../codex-cli/command'
 import type { StructuredAgentLaunchPartResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { CodexStructuredLaunch } from '../session-lifecycle/codex-structured-session-state'
@@ -157,7 +158,8 @@ export function withLaunchModel(
     return resolved
   }
   const { model: _savedNextModel, ...settings } = resolved
-  return { ...settings, ...(options.model ? { model: options.model } : {}) }
+  const model = resolved.changesProvider ? undefined : options.model
+  return { ...settings, ...(model ? { model } : {}) }
 }
 
 /** Derive resume identity from the durable record and the account from the selection. */
@@ -184,8 +186,6 @@ export function codexStructuredLaunchPart(
     const args = launchArgs.codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
-    // Match the first turn's model to avoid duplicate prompt injection on a model switch.
-    const model = record.options?.model
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
     const selection = await deps.prepareLaunchAccountHome?.(
@@ -196,6 +196,16 @@ export function codexStructuredLaunchPart(
     )
     const prepared = await resolvePreparedAccount(basis, selection, environment)
     const { accountHome, codexHome, launchAccount, checkNamed } = prepared
+    // Match the first turn's model to avoid duplicate prompt injection on a model switch.
+    const chatLaunch = apiProviderChatLaunch(record, codexHome)
+    const model = chatLaunch.changesProvider ? undefined : record.options?.model
+    const inheritedThreadIds = [
+      ...new Set(
+        record.providerHandleChain.some((link) => link.origin === 'forked')
+          ? record.providerHandleChain.map((link) => link.handle.nativeId)
+          : []
+      )
+    ].filter((id) => id !== resumeThreadId)
     const current = () =>
       basis.start?.current() !== false && basis.targetAccount?.current() !== false
     const placed = codexPooledRunOf(record.sessionId)
@@ -286,6 +296,8 @@ export function codexStructuredLaunchPart(
         launchAccount,
         ...(checkNamed ? { checkNamed } : {}),
         resumeThreadId,
+        ...chatLaunch,
+        ...(inheritedThreadIds.length > 0 ? { inheritedThreadIds } : {}),
         ...(supersedeIfUnsaved ? { supersedeIfUnsaved } : {}),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(basis.permissionMode === 'own'

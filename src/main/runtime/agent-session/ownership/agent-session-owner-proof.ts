@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
 import { agentSessionRunPlacement } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 import { isUnnamedAgyLogin } from '../../../antigravity/login/agy-login-key'
+import { withoutProviderModel } from '#shared/agent-session/options/protocol/agent-session-execution-options'
 import { proveAgentSessionOwner } from './agent-session-lease-transitions'
 
 /** Discriminated execution-account proof constructed below acquire from the winning connection. */
@@ -30,6 +31,9 @@ export type AgentSessionLaunchAccountProof =
       accountId?: string
       movedAccountHome?: AgentSessionAccountHome
       accountAcquisition?: { generation: string; recipe: ClaudeAccountRecipe }
+      apiProvider?: true
+      /** The chat's saved model was another account's provider's; this run did not use it. */
+      changesProvider?: true
     }
   | {
       kind: 'untracked'
@@ -103,12 +107,22 @@ export function launchedAgentSessionAccount(
   if (!accountHome) {
     return undefined
   }
+  const modelsSinceFence = launchAccount.changesProvider
+    ? args.fence
+    : record.launchedAccount?.modelsSinceFence
   return {
     fence: args.fence,
     accountHome,
     route,
-    ...(accountId ? { accountId } : {})
+    ...(accountId ? { accountId } : {}),
+    ...(launchAccount.apiProvider ? { apiProvider: true as const } : {}),
+    ...(modelsSinceFence !== undefined ? { modelsSinceFence } : {})
   }
+}
+
+function withoutOtherProviderModel(record: AgentSessionRecord): AgentSessionRecord {
+  const { pendingModelChange: _pending, options, ...kept } = record
+  return { ...kept, ...(options ? { options: withoutProviderModel(options) } : {}) }
 }
 
 export type AgentSessionOwnerProofArgs = {
@@ -148,7 +162,11 @@ export function applyAgentSessionOwnerProof(
     accountAcquisition
   )
   // A runtime that reports no account leaves no stale claim about where this fence ran.
-  const launched = launchedAccount ? { ...proved, launchedAccount } : proved
+  const located = launchedAccount ? { ...proved, launchedAccount } : proved
+  const launched =
+    launchAccount.kind === 'fresh' && launchAccount.changesProvider
+      ? withoutOtherProviderModel(located)
+      : located
   return withMovedAccountHome(launched, record, movedAccountHome)
 }
 
