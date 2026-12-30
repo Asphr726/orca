@@ -160,7 +160,7 @@ export function AutomaticApiAccountSwitchingSetting({
         label={label}
         description={t(
           'accounts.apiProvider.autoSwitch.description',
-          'After your subscriptions, automatic switching may move work to an API account, which the provider bills. Turning this off does not change an account you selected yourself.'
+          'When subscriptions run out, paused chats may resume immediately on a paid API account. Turning this off does not change an account you selected yourself.'
         )}
         checked={apiAccounts}
         disabled={!enabled || saving}

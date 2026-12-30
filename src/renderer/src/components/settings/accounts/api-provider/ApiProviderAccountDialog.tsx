@@ -182,7 +182,7 @@ export function ApiProviderAccountDialog({
           <DialogDescription>
             {t(
               'accounts.apiProvider.dialog.description',
-              'Your API provider bills this account’s usage and Orca cannot show its limits.'
+              'Your provider may charge for messages and background tasks like chat titles. Orca cannot show usage limits.'
             )}
           </DialogDescription>
         </DialogHeader>

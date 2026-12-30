@@ -3,6 +3,7 @@ import {
   automationArgumentChoices,
   automationLaunchInputs
 } from '../../../shared/automations/launch/automation-launch-choices'
+import { readApiProviderRefusalCode } from '#shared/agent-accounts/api-provider-account'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -64,6 +65,7 @@ export async function launchAutomationChatAgent(
     if (
       error instanceof AutomationLaunchWithdrawnError ||
       error instanceof AutomationRunLaunchError ||
+      readApiProviderRefusalCode(error) ||
       (error instanceof Error && 'code' in error && error.code === 'agent_unconfigured')
     ) {
       throw error

@@ -72,7 +72,7 @@ export function renderAccountsRemovalDialogs(
               {removalAccount(codexAccounts.accounts, removeCodexTarget)?.apiProvider
                 ? t(
                     'accounts.apiProvider.codexRemove',
-                    "Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+                    "Stop running agents first. They can keep using the old key and incur charges after removal. Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
                     { host: accountRuntimeSentenceLabel }
                   )
                 : t(
@@ -122,7 +122,7 @@ export function renderAccountsRemovalDialogs(
               {removalAccount(claudeAccounts.accounts, removeClaudeTarget)?.apiProvider
                 ? t(
                     'accounts.apiProvider.claudeRemove',
-                    "Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+                    "Stop running agents first. They can keep using the old key and incur charges after removal. Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
                     { host: accountRuntimeSentenceLabel }
                   )
                 : t(

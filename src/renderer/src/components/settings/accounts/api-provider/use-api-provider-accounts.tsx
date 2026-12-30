@@ -125,7 +125,7 @@ export function useApiProviderAccounts({
         account
           ? t(
               'accounts.apiProvider.saved',
-              'API account saved. The next {{agent}} you start uses the new settings.',
+              'API account saved. Restart {{agent}} in open terminals. Until then, the old key may still incur charges.',
               { agent }
             )
           : t(

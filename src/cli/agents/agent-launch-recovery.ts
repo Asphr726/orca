@@ -1,5 +1,6 @@
 import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connection/types'
 import { hasNoEffects, isRequestUnsent } from '../runtime/connection/client-error-recovery'
+import { readApiProviderRefusalCode } from '#shared/agent-accounts/api-provider-account'
 import { classifyAgentLaunchReplayRefusal } from '#shared/agent-launch/contracts/agent-launch-replay-refusal'
 import {
   recoverableOrchestrationArgs,
@@ -37,6 +38,10 @@ export async function withCliAgentLaunchRecovery<T>(
       (error.code !== 'runtime_error' || hasNoEffects(error.data)) &&
       classifyAgentLaunchReplayRefusal(error, recovery.replayed === true) !== 'unknown'
     ) {
+      throw error
+    }
+    // The host refuses an account before its agent starts, also in a workspace it just created.
+    if (error instanceof RuntimeRpcFailureError && readApiProviderRefusalCode(error)) {
       throw error
     }
     // This specific lineage refusal occurs before creation or agent start on every launch route.

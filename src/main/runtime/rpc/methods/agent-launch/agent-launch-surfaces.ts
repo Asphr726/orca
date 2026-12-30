@@ -2,6 +2,10 @@ import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-
 /** Use ordinary user-facing terminal/chat creation; worker factories add redrive, mailbox and background-tab behavior.
  * The executor selects surface and prompt delivery; this factory supplies the wire-shaped runtime calls. */
 
+import {
+  apiProviderRefusalField,
+  ApiProviderRefusalError
+} from '#shared/agent-accounts/api-provider-account'
 import { callerLaunchSource } from '../../../../agent-launch/agent-started-telemetry'
 import { randomUUID } from 'node:crypto'
 import {
@@ -144,6 +148,11 @@ export function agentLaunchSurfaceFactory(
         // A caller-named session conflict must surface to that caller, never downgrade to terminal.
         if (requested && created.refusal.code === 'agent_session_conflict') {
           throw new AgentLaunchSessionAlreadyExistsError()
+        }
+        const { apiProviderRefusal } = apiProviderRefusalField(created.refusal.details)
+        if (apiProviderRefusal) {
+          // A terminal would be refused for the same account.
+          throw new ApiProviderRefusalError(apiProviderRefusal)
         }
         throw new AgentLaunchStructuredSessionRefusedError(
           created.refusal.code,

@@ -167,12 +167,12 @@ export function createClaudeProviderFrameFallback(
   endRetryNotice: () => void
 } {
   let sequence = 0
-  let restoreRetryRow: (() => void) | null = null
+  let shownRetryNotice: { row: string; restore: () => void } | null = null
   const retryRun = createClaudeApiRetryRuns()
   return {
     endRetryNotice: () => {
-      restoreRetryRow?.()
-      restoreRetryRow = null
+      shownRetryNotice?.restore()
+      shownRetryNotice = null
     },
     append: (kind, payload, display, beforeAppend, options, stamp, stopReading) => {
       sequence += 1
@@ -193,7 +193,13 @@ export function createClaudeProviderFrameFallback(
             (options?.liveRetryShown === true && claudeStreamTurnSource(retrying) !== null))
         const body = canShowLiveRetry ? { ...baseBody, liveRetryShown: true as const } : baseBody
         const notice = display && typeof display === 'object' && display.failure ? display : null
-        restoreRetryRow = notice ? () => sink.appendItem(identity, body, rowOptions) : null
+        const row = identity.clientMessageId
+        if (shownRetryNotice && shownRetryNotice.row !== row) {
+          shownRetryNotice.restore()
+        }
+        shownRetryNotice = notice
+          ? { row, restore: () => sink.appendItem(identity, body, rowOptions) }
+          : null
         sink.appendItem(identity, notice ? { ...baseBody, ...notice } : body, rowOptions)
         sink.publish()
         return true

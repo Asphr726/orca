@@ -6,6 +6,7 @@ import {
   WorktreeCreateCollisionError,
   WORKTREE_CREATE_COLLISION_CODE
 } from '../../../../../shared/new-workspace/worktree-create-collision'
+import { readApiProviderRefusalCode } from '#shared/agent-accounts/api-provider-account'
 import type { RpcContext } from '../../core'
 import { markEffectFreeRefusal } from '../../responses/effect-free-refusal'
 import { readsAgentLaunchTabClosed, type AgentLaunchRefusal } from './agent-launch-replay'
@@ -78,6 +79,10 @@ export function agentLaunchReplayAnswer(error: unknown, context: RpcContext): un
   }
   if (error.cause instanceof AgentLaunchTabClosedError) {
     return agentLaunchTabClosedAnswer(context)
+  }
+  if (!error.failedWithoutEffects && readApiProviderRefusalCode(error.cause)) {
+    // Its workspace was created, but the account was refused before an agent started.
+    return error.cause
   }
   return error.failedWithoutEffects
     ? markEffectFreeRefusal(error.cause)

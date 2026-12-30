@@ -29018,7 +29018,7 @@
         "test": "Test connection",
         "editTitle": "Edit {{agent}} API account",
         "addTitle": "Add {{agent}} API account",
-        "description": "Your API provider bills this account’s usage and Orca cannot show its limits.",
+        "description": "Your provider may charge for messages and background tasks like chat titles. Orca cannot show usage limits.",
         "name": "Name",
         "baseUrl": "Base URL",
         "codexUrlHelp": "A provider that supports the OpenAI Responses API. Codex adds /responses to this address.",
@@ -29035,10 +29035,10 @@
       "autoSwitch": {
         "title": "Allow automatic switching to API accounts",
         "excluded": "Automatic switching to API accounts is off",
-        "description": "After your subscriptions, automatic switching may move work to an API account, which the provider bills. Turning this off does not change an account you selected yourself."
+        "description": "When subscriptions run out, paused chats may resume immediately on a paid API account. Turning this off does not change an account you selected yourself."
       },
-      "codexRemove": "Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
-      "claudeRemove": "Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+      "codexRemove": "Stop running agents first. They can keep using the old key and incur charges after removal. Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+      "claudeRemove": "Stop running agents first. They can keep using the old key and incur charges after removal. Orca deletes this account's saved API key from the Keychain and its own Claude folder on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
       "addOption": "Use an API key…",
       "error": {
         "keyMissing": "Enter an API key.",
@@ -29100,7 +29100,7 @@
         "platform": "API accounts need macOS, where the key is kept in the Keychain."
       },
       "selectOnHost": "Select it on the computer that runs Orca.",
-      "saved": "API account saved. The next {{agent}} you start uses the new settings.",
+      "saved": "API account saved. Restart {{agent}} in open terminals. Until then, the old key may still incur charges.",
       "added": "API account added. Select it to use it for the next {{agent}} you start.",
       "brokenHint": "Missing its key or configuration. Edit and save it again.",
       "badge": "API",

@@ -1,5 +1,6 @@
 import { formatTerminalStartFailure } from '../../../../../shared/terminal/pty/lifecycle/terminal-start-failure'
 import { stripAnsiEscapeSequences } from '#shared/terminal/protocol/escape/ansi-escape-sequences'
+import { readApiProviderRefusalCode } from '#shared/agent-accounts/api-provider-account'
 import { toSafeDisplayBlock } from '#shared/text/display-text-safety'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import {
@@ -54,8 +55,10 @@ export function agentLaunchFailureMessage(
 ): string | undefined {
   return (
     formatTerminalStartFailure(error) ??
+    (error instanceof Error &&
     (error instanceof OrchestrationError ||
-    (error instanceof Error && targetKind === 'create-worktree')
+      readApiProviderRefusalCode(error) ||
+      targetKind === 'create-worktree')
       ? recordedErrorText(error.message, REFUSAL_TEXT_MAX_LENGTH)
       : undefined)
   )
@@ -108,6 +111,11 @@ export function launchFailureWithoutEffectsCode(
   }
   if (error instanceof AgentLaunchSessionAlreadyExistsError && targetKind === 'existing') {
     return AGENT_LAUNCH_SESSION_ALREADY_EXISTS_CODE
+  }
+  // An account is refused while its launch is prepared, so no agent process was started.
+  const apiProviderRefusal = targetKind === 'existing' ? readApiProviderRefusalCode(error) : null
+  if (apiProviderRefusal) {
+    return apiProviderRefusal
   }
   if (terminalSpawn.failedBeforeDispatch(error) && targetKind === 'existing') {
     return agentLaunchFailureCode(error)

@@ -37,6 +37,9 @@ export function markStructuredAgentSessionLaunchPublished(
     if (persisted?.executionHostId !== executionHostId) {
       return false
     }
+    if (persisted.lifecycle === 'failed') {
+      return false
+    }
     if (persisted.explicitLaunchOptions && persisted.createMessageSupport !== true) {
       return false
     }
@@ -53,6 +56,10 @@ export function markStructuredAgentSessionLaunchPublished(
     state.cancelled ||
     state.intent.executionHostId !== executionHostId
   ) {
+    return false
+  }
+  // Main lists the tab this window opened first, so a refused create's tab proves no chat.
+  if (state.callers.outcome === 'failed' && !state.visibilityUnknown) {
     return false
   }
   state.hostListed = true

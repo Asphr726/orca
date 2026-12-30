@@ -28730,7 +28730,7 @@
         "test": "测试连接",
         "editTitle": "编辑 {{agent}} API 账户",
         "addTitle": "添加 {{agent}} API 账户",
-        "description": "此账户的用量由你的 API 提供商计费，Orca 无法显示其限额",
+        "description": "发送消息和生成会话标题等后台任务都可能产生费用。Orca 无法显示此账户的额度",
         "name": "名称",
         "baseUrl": "Base URL",
         "codexUrlHelp": "支持 OpenAI Responses API 的提供商地址，Codex 会在其后追加 /responses",
@@ -28747,10 +28747,10 @@
       "autoSwitch": {
         "title": "允许自动切换到 API 账户",
         "excluded": "自动切换到 API 账户已关闭",
-        "description": "订阅账户用尽后，自动切换可能把工作转到 API 账户，相应用量由提供商计费。关闭此项不会改变你手动选择的账户"
+        "description": "订阅额度用尽后，暂停的会话可能立即在 API 账户上恢复并产生费用。关闭此项不会改变你手动选择的账户"
       },
-      "codexRemove": "Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上的 Codex 文件夹（包括 MCP 登录）。此操作无法撤销。如果此账户被选中，你下次启动的 Codex 将使用系统默认",
-      "claudeRemove": "Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上自己的 Claude 文件夹。你的系统默认登录以及与其共享的聊天记录会保留。如果此账户被选中，你下次启动的 Claude 将使用系统默认",
+      "codexRemove": "请先停止终端中运行的智能体。删除账户后，它们仍可能使用旧密钥并产生费用。Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上的 Codex 文件夹（包括 MCP 登录）。此操作无法撤销。如果此账户被选中，你下次启动的 Codex 将使用系统默认",
+      "claudeRemove": "请先停止终端中运行的智能体。删除账户后，它们仍可能使用旧密钥并产生费用。Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上自己的 Claude 文件夹。你的系统默认登录以及与其共享的聊天记录会保留。如果此账户被选中，你下次启动的 Claude 将使用系统默认",
       "addOption": "使用 API 密钥…",
       "error": {
         "keyMissing": "请输入 API 密钥",
@@ -28812,7 +28812,7 @@
         "platform": "API 账户需要 macOS，密钥保存在钥匙串中"
       },
       "selectOnHost": "请在运行 Orca 的电脑上选择它",
-      "saved": "API 账户已保存。下次启动的 {{agent}} 将使用新设置",
+      "saved": "API 账户已保存。请重启终端中运行的 {{agent}}，否则旧密钥可能继续产生费用",
       "added": "API 账户已添加。选中后，下次启动的 {{agent}} 将使用它",
       "brokenHint": "缺少密钥或配置，请编辑后重新保存",
       "badge": "API",
