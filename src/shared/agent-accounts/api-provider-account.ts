@@ -1,3 +1,5 @@
+import { errorMessage } from '../errors/error-message'
+
 export type ApiProviderAgent = 'claude' | 'codex'
 
 /** On the saved account record. `keyRevision` names the key's Keychain item and never leaves the host. */
@@ -152,7 +154,8 @@ export function readApiProviderRefusalCode(error: unknown): ApiProviderRefusalCo
     typeof data === 'object' && data !== null && 'apiProviderRefusal' in data
       ? data.apiProviderRefusal
       : undefined
-  const text = error instanceof Error ? error.message : String(error)
+  const text = errorMessage(error)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the table's own keys are the codes.
   for (const code of Object.keys(API_PROVIDER_REFUSAL_MESSAGES) as ApiProviderRefusalCode[]) {
     if (sent === code || text.trimEnd().endsWith(API_PROVIDER_REFUSAL_MESSAGES[code])) {
       return code

@@ -1,6 +1,8 @@
-import { checkApiProviderAccounts } from '../../providers/accounts/api-provider/api-provider-account-check'
+import {
+  assertApiProviderAccountReady,
+  checkApiProviderAccounts
+} from '../../providers/accounts/api-provider/api-provider-account-check'
 import { bindCodexUser, codexLoginFields, savedCodexUser } from '../credentials/saved-codex-user'
-import { assertApiProviderAccountReady } from '../../providers/accounts/api-provider/api-provider-account-check'
 import { removeApiProviderKeyOf } from '../../providers/accounts/api-provider/api-provider-account-operations'
 import { isDeepStrictEqual } from 'node:util'
 import type {

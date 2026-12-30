@@ -28,7 +28,7 @@ function select(
     withSystemDefaultSignInStatus: async () => state,
     selectAccount: selected
   }
-  // eslint-disable-next-line typescript-eslint/consistent-type-assertions -- SAFETY: selecting a Claude account reads only these members.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: selecting a Claude account reads only these members.
   accounts.setServices({ claudeAccounts } as unknown as RuntimeAccountServices)
   const runtime = {
     requireStore: () => ({ getSettings: () => settings }),
@@ -37,7 +37,7 @@ function select(
     selectCodexAccountForTarget: selected
   }
   const params = { accountId, ...options, target: { runtime: 'host' } }
-  // eslint-disable-next-line typescript-eslint/consistent-type-assertions -- SAFETY: the three handlers read only these members.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the three handlers read only these members.
   return method.handler(params, { clientKind, runtime } as unknown as RpcContext)
 }
 

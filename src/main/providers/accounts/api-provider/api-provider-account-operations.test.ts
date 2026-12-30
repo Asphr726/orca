@@ -224,8 +224,7 @@ describe('testing an API provider account', () => {
       response.end(JSON.stringify({ data: [{ id: 'm-1' }], echo: request.headers.authorization }))
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    // SAFETY: a TCP server that is listening has an AddressInfo.
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- see above
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a TCP server that is listening has an AddressInfo.
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   })
   afterEach(() => new Promise((resolve) => server.close(resolve)))
