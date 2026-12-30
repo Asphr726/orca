@@ -422,6 +422,7 @@ module.exports = {
     '!out/web{,/**/*}',
     // Local dev Electron.app caches (~270MB/branch) and dev-only native/fixture outputs must not enter packaged builds.
     '!out/electron-dev{,/**/*}',
+    '!out/dev-instance.json',
     '!out/native{,/**/*}',
     '!out/packages{,/**/*}',
     // The e2e harness's unsigned socket owner helper must never ship.

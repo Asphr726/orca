@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 export function createLocalBuildVersion(baseVersion, timestamp, commit) {
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(baseVersion)) {
@@ -13,8 +13,8 @@ export function createLocalBuildVersion(baseVersion, timestamp, commit) {
   if (!sanitizedCommit) {
     throw new Error('Git commit identity is empty.')
   }
-  const suffix = `local.${timestamp}.${sanitizedCommit}`
-  return baseVersion.includes('-') ? `${baseVersion}.${suffix}` : `${baseVersion}-${suffix}`
+  // Build metadata, not a prerelease: this build ranks equal to the release it is based on.
+  return `${baseVersion}+local.${timestamp}.${sanitizedCommit}`
 }
 
 export function getLocalBuildIdentity() {
@@ -28,51 +28,60 @@ export function getLocalBuildIdentity() {
   }
 }
 
+const ARCH_OPTIONS = new Set(['--x64', '--arm64', '--universal'])
+
+/** Without a chosen identity, electron-builder and our helper signing each pick their own one. */
+function signsAdHoc(env, extraArgs) {
+  const name = env.CSC_NAME?.trim()
+  return (
+    (!name || name === '-') &&
+    !env.CSC_LINK?.trim() &&
+    !extraArgs.some((arg) => /^(?:-c|--config)\.mac\.identity(?:=|$)/.test(arg))
+  )
+}
+
 export function buildMacLocalElectronBuilderArgs({
   env = process.env,
   hostArch = process.arch,
   extraArgs = []
 } = {}) {
-  const args = [
+  const firstOption = extraArgs.findIndex((arg) => arg.startsWith('-'))
+  const targets = firstOption === -1 ? extraArgs : extraArgs.slice(0, firstOption)
+  const options = extraArgs.slice(targets.length)
+  // Named targets keep electron-builder from expanding `mac.target` to both architectures.
+  const defaultTargets = options.includes('--dir') ? [] : ['dmg', 'zip']
+  return [
     'exec',
     'electron-builder',
     '--config',
     'config/electron-builder.config.cjs',
+    // Targets must follow `--mac` directly; after another option the CLI rejects them.
     '--mac',
+    ...(targets.length > 0 ? targets : defaultTargets),
+    ...(options.some((arg) => ARCH_OPTIONS.has(arg)) ? [] : [`--${hostArch}`]),
     // Turns official updates off: one would replace this build and drop its own changes.
-    '-c.extraMetadata.orcaSelfBuilt=true'
+    '-c.extraMetadata.orcaSelfBuilt=true',
+    ...(signsAdHoc(env, extraArgs) ? ['-c.mac.identity=-'] : []),
+    ...options
   ]
-  const hasExplicitArch = extraArgs.some(
-    (arg) => arg === '--x64' || arg === '--arm64' || arg === '--universal'
-  )
-  const configuredBunAot = env.ORCA_BUNDLED_BUN_AOT_RUNTIME?.trim()
-  // Restrict to host arch unless the configured path explicitly provides both macOS slices.
-  // Explicit target names (`dmg zip`) prevent electron-builder from expanding `mac.target` back to both arches.
-  if (!hasExplicitArch && configuredBunAot && !configuredBunAot.includes('${arch}')) {
-    const resolved = resolve(configuredBunAot)
-    const hasBothMacSlices =
-      existsSync(resolved) &&
-      lstatSync(resolved).isDirectory() &&
-      existsSync(join(resolved, 'orca-runtime-darwin-x64')) &&
-      existsSync(join(resolved, 'orca-runtime-darwin-arm64'))
-    if (!hasBothMacSlices && (hostArch === 'x64' || hostArch === 'arm64')) {
-      args.push('dmg', 'zip', `--${hostArch}`)
-    }
-  }
-  args.push(...extraArgs)
-  return args
+}
+
+export function buildMacLocalSigningEnv({ env = process.env, extraArgs = [] } = {}) {
+  return signsAdHoc(env, extraArgs) ? { CSC_NAME: '-', ORCA_COMPUTER_MACOS_SIGN_IDENTITY: '-' } : {}
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   const identity = getLocalBuildIdentity()
+  const extraArgs = process.argv.slice(2)
   const version = process.env.ORCA_LOCAL_BUILD_VERSION?.trim() || identity.version
   console.log(`[build:mac] local update version ${version}`)
   execFileSync(
     process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-    buildMacLocalElectronBuilderArgs({ extraArgs: process.argv.slice(2) }),
+    buildMacLocalElectronBuilderArgs({ extraArgs }),
     {
       env: {
         ...process.env,
+        ...buildMacLocalSigningEnv({ extraArgs }),
         ORCA_BUILD_COMMIT: process.env.ORCA_BUILD_COMMIT?.trim() || identity.commit,
         ORCA_LOCAL_BUILD_VERSION: version
       },
