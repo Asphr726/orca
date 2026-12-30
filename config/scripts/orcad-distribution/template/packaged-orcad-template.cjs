@@ -30,7 +30,12 @@ const {
 } = require('./packaged-orcad-browser.cjs')
 
 const ORCAD_TEMPLATE_RESOURCE_DIR = 'orcad-template'
-const orcadTemplateExtraResource = { from: 'out/orcad-template', to: ORCAD_TEMPLATE_RESOURCE_DIR }
+// A self-built app names its copy of the official release's template here (import-official-server-template.mjs).
+const OFFICIAL_TEMPLATE_ENV = 'ORCA_OFFICIAL_ORCAD_TEMPLATE_DIR'
+const orcadTemplateExtraResource = {
+  from: process.env[OFFICIAL_TEMPLATE_ENV]?.trim() || 'out/orcad-template',
+  to: ORCAD_TEMPLATE_RESOURCE_DIR
+}
 // Why a second entry: electron-builder's copy filter always drops a source's root node_modules.
 const orcadTemplateNodeModulesExtraResource = {
   from: `${orcadTemplateExtraResource.from}/node_modules`,
@@ -170,7 +175,11 @@ async function finalizePackagedOrcadTemplate(resourcesDir, options) {
   }
   // Deduplicate byte-identical ripgrep (including darwin-*) before macOS signing rewrites Mach-O bytes.
   compactPackagedOrcadRipgrep(resourcesDir)
-  stampPackagedOrcadTemplateVersion(templateDir, version)
+  // Unchanged bytes keep the release's identity, so a host that already runs it needs no new server.
+  const keepsReleasedBytes = Boolean(env[OFFICIAL_TEMPLATE_ENV]?.trim())
+  if (!keepsReleasedBytes) {
+    stampPackagedOrcadTemplateVersion(templateDir, version)
+  }
   let signedDarwinRipgrep = false
   if (platform === 'darwin') {
     for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
@@ -181,13 +190,15 @@ async function finalizePackagedOrcadTemplate(resourcesDir, options) {
       }
     }
     resealSignedDarwinPackagedRipgrep(resourcesDir)
-    const machO = findOrcadTemplateMachOFiles(templateDir)
+    const machO = keepsReleasedBytes ? [] : findOrcadTemplateMachOFiles(templateDir)
     for (const path of machO) {
       await signMacBinary(join(templateDir, ...path.split('/')))
     }
     resealOrcadTemplateManifest(templateDir, machO)
   }
-  referencePackagedOrcadBrowser(resourcesDir)
+  if (!keepsReleasedBytes) {
+    referencePackagedOrcadBrowser(resourcesDir)
+  }
   compactPackagedOrcadTemplate(resourcesDir)
   return { signedDarwinRipgrep }
 }

@@ -6,6 +6,7 @@ import {
   orcadRuntimePairOf
 } from '../../../shared/remote-runtime/orcad-distribution/orcad-runtime-fallback'
 import { errorMessage } from '../../../shared/errors/error-message'
+import { compareAppVersions } from '#shared/app-lifecycle/identity/app-version'
 import { isUnconfirmedSshCommandTermination } from '../../ssh/remote-exec/remote-exec-command'
 import type { OrcadHostTarget } from '../install/orcad-host-transport'
 import type { OrcadRemoteContext } from '../install/orcad-remote-context'
@@ -160,7 +161,9 @@ export async function installedFormOfOrcad(
     !bundled ||
     !record.active ||
     record.active === bundled ||
-    record.activeAppVersion !== getAppEnvironment().getVersion() ||
+    !record.activeAppVersion ||
+    // A self-built app's version differs from its release only in build metadata.
+    compareAppVersions(record.activeAppVersion, getAppEnvironment().getVersion()) !== 0 ||
     context.host.os !== 'linux'
   ) {
     return bundled

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { requireOfficialServerTemplate } from './import-official-server-template.mjs'
 
 export function createLocalBuildVersion(baseVersion, timestamp, commit) {
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(baseVersion)) {
@@ -73,6 +74,7 @@ export function buildMacLocalSigningEnv({ env = process.env, extraArgs = [] } = 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   const identity = getLocalBuildIdentity()
   const extraArgs = process.argv.slice(2)
+  const serverTemplate = requireOfficialServerTemplate()
   const version = process.env.ORCA_LOCAL_BUILD_VERSION?.trim() || identity.version
   console.log(`[build:mac] local update version ${version}`)
   execFileSync(
@@ -82,6 +84,9 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
       env: {
         ...process.env,
         ...buildMacLocalSigningEnv({ extraArgs }),
+        ...(serverTemplate
+          ? { ORCA_OFFICIAL_ORCAD_TEMPLATE_DIR: serverTemplate, ORCA_REQUIRE_ORCAD_TEMPLATE: '1' }
+          : {}),
         ORCA_BUILD_COMMIT: process.env.ORCA_BUILD_COMMIT?.trim() || identity.commit,
         ORCA_LOCAL_BUILD_VERSION: version
       },

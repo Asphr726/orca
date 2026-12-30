@@ -115,6 +115,7 @@ docs/**
 !docs/ARCHITECTURE.md
 !docs/GLOSSARY.md
 !docs/development.md
+!docs/self-built-app.md
 !docs/styleguide/
 !docs/styleguide/**
 !docs/agents-md-refs/

@@ -205,4 +205,22 @@ describe('finalizePackagedOrcadTemplate version stamping', () => {
       expect(readFileSync(sourceManifestPath)).toEqual(originalSourceManifestBytes)
     }
   )
+  // A changed byte would give the server a new identity and replace it on every host already running the release.
+  it('keeps every byte of a template copied from an official release', async () => {
+    const { resourcesDir, packagedTemplateDir } = createHardLinkedTemplateFixture()
+    const manifestPath = join(packagedTemplateDir, ORCAD_TEMPLATE_MANIFEST_FILENAME)
+    const released = readFileSync(manifestPath, 'utf8')
+    const signed = []
+
+    await finalizePackagedOrcadTemplate(resourcesDir, {
+      platform: 'darwin',
+      version: '1.4.214+local.1.abcdef123456',
+      env: { ORCA_OFFICIAL_ORCAD_TEMPLATE_DIR: '.build/official-server-template/1.4.214' },
+      signMacBinary: async (path) => void signed.push(path)
+    })
+
+    expect(signed).toEqual([])
+    expect(readFileSync(manifestPath, 'utf8')).toBe(released)
+    expect(() => verifyPackagedOrcadTemplate(resourcesDir)).not.toThrow()
+  })
 })
