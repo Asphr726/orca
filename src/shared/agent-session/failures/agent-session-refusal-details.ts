@@ -3,7 +3,7 @@
 import {
   apiProviderRefusalField,
   type ApiProviderRefusalCode
-} from '#shared/agent-accounts/api-provider-account'
+} from '../../agent-accounts/api-provider-account'
 import type { AgentSessionAccountKind } from './agent-session-availability'
 import type { AgentJournalResolution } from '../journal/agent-session-journal-types'
 import {

@@ -28,7 +28,7 @@ import { quotingPersonDetail } from './agent-session-failure-quoted-detail'
 import { requestTimeoutSeconds } from './agent-session-request-timeout'
 import { namingAgent, SETUP_REFUSAL_SENTENCES } from './agent-session-setup-refusal-words'
 import { HOST_STOP_SENTENCES } from './agent-session-host-stop-words'
-import { API_PROVIDER_REFUSAL_MESSAGES } from '#shared/agent-accounts/api-provider-account'
+import { API_PROVIDER_REFUSAL_MESSAGES } from '../../agent-accounts/api-provider-account'
 import { wslOfflineSentence } from './agent-session-wsl-offline'
 import { mcpServerFailureLead } from './agent-session-mcp-server-failure'
 import {

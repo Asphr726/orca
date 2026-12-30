@@ -1,7 +1,7 @@
 // Never show refusal.message: emitters use log prose/markers (test census). Choose by named reason, else code, naming causes only when all emitters agree.
 // Keep facts until display so saved state contains no copy. Retry is the sending control, except phone sends return to its composer; retryable history opens name a retry unless the surface supplies one.
 
-import { apiProviderRefusalField } from '#shared/agent-accounts/api-provider-account'
+import { apiProviderRefusalField } from '../../agent-accounts/api-provider-account'
 import {
   agentSessionFailureSentence,
   type AgentSessionFailureWordsContext

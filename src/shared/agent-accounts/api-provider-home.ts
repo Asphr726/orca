@@ -4,11 +4,11 @@ import {
   ApiProviderAccountError,
   type ApiProviderAgent,
   type ManagedAccountApiProvider
-} from '#shared/agent-accounts/api-provider-account'
-import { API_PROVIDER_ACCOUNT_FILE } from '#shared/agent-accounts/claude/claude-api-provider-files'
-import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
-import { parseWslUncPath } from '#shared/file-access/wsl-paths'
-import { isPlainRecord } from '#shared/validation/plain-record'
+} from './api-provider-account'
+import { API_PROVIDER_ACCOUNT_FILE } from './claude/claude-api-provider-files'
+import { isDefinitiveAbsence } from '../errors/definitive-filesystem-absence'
+import { parseWslUncPath } from '../file-access/wsl-paths'
+import { isPlainRecord } from '../validation/plain-record'
 
 export const API_PROVIDER_KEYCHAIN_SERVICE = 'Orca API Provider'
 

@@ -1,10 +1,10 @@
 import {
   isLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
-} from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
-import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
-import { isApiProviderHome, readApiProviderHome } from '#shared/agent-accounts/api-provider-home'
+} from '../agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionRecord } from '../agent-session/lifecycle/agent-session-record'
+import { normalizeRuntimePathForComparison } from '../file-access/cross-platform-path'
+import { isApiProviderHome, readApiProviderHome } from './api-provider-home'
 
 export type ApiProviderChatLaunch = {
   /** The model of the API account this launch runs on. */

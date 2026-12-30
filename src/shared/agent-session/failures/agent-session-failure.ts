@@ -21,7 +21,7 @@ import {
 import {
   apiProviderRefusalField,
   type ApiProviderRefusalCode
-} from '#shared/agent-accounts/api-provider-account'
+} from '../../agent-accounts/api-provider-account'
 import { wslOfflineField, type AgentSessionWslOfflineField } from './agent-session-wsl-offline'
 import { readFailedMcpServer } from './agent-session-mcp-server-failure'
 import { STATUS_ROW_ONLY_FAILURE_KINDS } from './agent-session-status-row-failure-kinds'
