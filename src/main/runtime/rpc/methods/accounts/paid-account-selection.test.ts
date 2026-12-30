@@ -31,10 +31,16 @@ function select(
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: selecting a Claude account reads only these members.
   accounts.setServices({ claudeAccounts } as unknown as RuntimeAccountServices)
   const runtime = {
-    requireStore: () => ({ getSettings: () => settings }),
-    selectClaudeAccount: accounts.selectClaude.bind(accounts),
-    selectCodexAccount: selected,
-    selectCodexAccountForTarget: selected
+    parts: {
+      host: {
+        requireStore: () => ({ getSettings: () => settings }),
+        accounts: {
+          selectClaude: accounts.selectClaude.bind(accounts),
+          selectCodex: selected,
+          selectCodexForTarget: selected
+        }
+      }
+    }
   }
   const params = { accountId, ...options, target: { runtime: 'host' } }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the three handlers read only these members.

@@ -16,7 +16,7 @@ export function refusePaidAccountSelection(
   if (accountId === null || (clientKind === undefined && allowBilled)) {
     return
   }
-  const settings = runtime.requireStore().getSettings()
+  const settings = runtime.parts.host.requireStore().getSettings()
   const accounts =
     provider === 'claude' ? settings.claudeManagedAccounts : settings.codexManagedAccounts
   if (accounts?.find((account) => account.id === accountId)?.apiProvider) {

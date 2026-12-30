@@ -21,21 +21,10 @@ export const withProviderBillingNote = (text: string, billed: boolean | undefine
 
 export type AutomaticSwitchMove = { from?: string; to: string; billedByProvider?: true }
 
-// English only: hosts translate onward notes before writing them, so translated ones do not match.
+// Hosts write a stable sentence. Each client localizes the divider.
 const ONWARD_MOVED = /^(.+) isn't signed in\. Switched to (.+)\.$/
 
-/** The move an Orca automatic-switch note reports; its notes on why a chat stayed are not moves. */
-export function readAutomaticSwitchMove(
-  itemId: string | undefined,
-  text: string
-): AutomaticSwitchMove | null {
-  const identity = itemId === undefined ? null : parseAgentJournalItemKey(itemId)
-  if (
-    identity?.provider !== 'orca' ||
-    !identity.clientMessageId.startsWith(AUTOMATIC_SWITCH_NOTE_PREFIX)
-  ) {
-    return null
-  }
+function readMove(text: string): AutomaticSwitchMove | null {
   const billed = text.endsWith(BILLED_SUFFIX) ? { billedByProvider: true as const } : {}
   const move = billed.billedByProvider ? text.slice(0, -BILLED_SUFFIX.length) : text
   if (move.startsWith(MOVED_TO_PREFIX) && move.endsWith('.')) {
@@ -45,24 +34,30 @@ export function readAutomaticSwitchMove(
   return onward ? { from: onward[1], to: onward[2], ...billed } : null
 }
 
-/** Turn item IDs whose usage-limit failure was folded into a "Moved to <account>." note. */
-export function automaticSwitchMovedTurnItemIds(
-  items: readonly AgentJournalRenderItem[]
-): ReadonlySet<string> {
-  const moved = new Set<string>()
-  for (const item of items) {
-    if (item.body.kind !== 'status' || !item.body.text.startsWith(MOVED_TO_PREFIX)) {
-      continue
-    }
-    const identity = parseAgentJournalItemKey(item.itemId)
-    if (
-      identity?.provider === 'orca' &&
-      identity.clientMessageId.startsWith(AUTOMATIC_SWITCH_NOTE_PREFIX)
-    ) {
-      moved.add(identity.clientMessageId.slice(AUTOMATIC_SWITCH_NOTE_PREFIX.length))
-    }
+/** An automatic-switch note can explain a move or why this chat stayed put. */
+export function readAutomaticSwitchNote(itemId: string | undefined, text: string) {
+  if (!itemId?.startsWith('orca:')) {
+    return null
   }
-  return moved
+  const identity = parseAgentJournalItemKey(itemId)
+  if (
+    identity?.provider !== 'orca' ||
+    !identity.clientMessageId.startsWith(AUTOMATIC_SWITCH_NOTE_PREFIX)
+  ) {
+    return null
+  }
+  // An onward hop follows a whole turn key. A Codex ordinal is part of the key itself.
+  const named = identity.clientMessageId.slice(AUTOMATIC_SWITCH_NOTE_PREFIX.length)
+  const base = named.replace(/:[1-9]\d*$/, '')
+  const onward = named !== base && parseAgentJournalItemKey(base) !== null
+  return { turnItemId: onward ? base : named, onward, move: readMove(text) }
+}
+
+export function readAutomaticSwitchMove(
+  itemId: string | undefined,
+  text: string
+): AutomaticSwitchMove | null {
+  return readAutomaticSwitchNote(itemId, text)?.move ?? null
 }
 
 /** True when this chat's latest Orca automatic-switch note moved it to `accountLabel`. */
@@ -79,12 +74,9 @@ export function didLatestAutomaticSwitchMoveTo(
     if (item.body.kind !== 'status') {
       continue
     }
-    const identity = parseAgentJournalItemKey(item.itemId)
-    if (
-      identity?.provider === 'orca' &&
-      identity.clientMessageId.startsWith(AUTOMATIC_SWITCH_NOTE_PREFIX)
-    ) {
-      return readAutomaticSwitchMove(item.itemId, item.body.text)?.to === label
+    const note = readAutomaticSwitchNote(item.itemId, item.body.text)
+    if (note) {
+      return note.move?.to === label
     }
   }
   return false

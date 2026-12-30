@@ -20,7 +20,7 @@ export function resumedTerminalStartsPaidUse(
   runtime: OrcaRuntimeService,
   { agent, paneKey, transcriptPath, previousPtyId }: ResumedTerminal
 ): boolean {
-  const settings = runtime.requireStore().getSettings()
+  const settings = runtime.parts.host.requireStore().getSettings()
   if (agent === 'claude') {
     // Claude resumes on the selected account; its hooks may still name the folder it left.
     const folder = claudeTranscriptConfigDir(transcriptPath)

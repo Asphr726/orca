@@ -14,6 +14,7 @@ import type {
   CodexRateLimitResetOutcome,
   RateLimitState
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { AddedReplyField } from '#shared/rpc-contract/added-reply-field'
 
 export type CodexAccountAddTarget = {
   copyLink?: boolean
@@ -78,7 +79,9 @@ export function toCodexManagedAccountSummary(
     id: account.id,
     email: account.email,
     ...apiProviderSummary(account.apiProvider, isApiProviderAccountBroken('codex', account)),
-    ...(displayName ? { displayName } : {}),
+    ...(displayName
+      ? ({ displayName } satisfies AddedReplyField<CodexManagedAccountSummary, 'displayName'>)
+      : {}),
     managedHomeRuntime: account.managedHomeRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,
     providerAccountId: account.providerAccountId ?? null,

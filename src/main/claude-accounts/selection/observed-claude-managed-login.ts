@@ -9,6 +9,12 @@ import {
 import { apiProviderSummary } from '#shared/agent-accounts/api-provider-account'
 import { claudeAccountIdentityKey } from '../../../shared/claude-account-identity'
 import { isSameClaudeLogin, type ClaudeFolderLogin } from '../sign-in/claude-account-folder'
+import type { AddedReplyField } from '#shared/rpc-contract/added-reply-field'
+
+type SummaryAdds<Field extends keyof ClaudeManagedAccountSummary> = AddedReplyField<
+  ClaudeManagedAccountSummary,
+  Field
+>
 
 /** Whether a folder login belongs to `account` rather than another identity or saved row. */
 export function isClaudeFolderLoginForAccount(
@@ -52,14 +58,14 @@ export function resolveObservedClaudeFolderSummary(
       home,
       needsSignIn: true,
       mismatchedLogin: shown
-    }
+    } satisfies SummaryAdds<'home' | 'needsSignIn' | 'mismatchedLogin'>
   }
   const metadataChanged =
     account.email !== login.email ||
     account.organizationUuid !== login.organizationUuid ||
     account.organizationName !== login.organizationName
   if (!metadataChanged) {
-    return { ...base, ...shown, home }
+    return { ...base, ...shown, home } satisfies SummaryAdds<'home'>
   }
   const observed = deps.accounts.map((entry) =>
     entry.id === account.id ? { ...entry, ...shown, updatedAt: Date.now() } : entry
@@ -74,7 +80,11 @@ export function resolveObservedClaudeFolderSummary(
   if (saved.email !== account.email || saved.organizationUuid !== account.organizationUuid) {
     deps.evictCache(account.id)
   }
-  return { ...savedClaudeManagedAccountSummary(saved, deps.names), ...shown, home }
+  return {
+    ...savedClaudeManagedAccountSummary(saved, deps.names),
+    ...shown,
+    home
+  } satisfies SummaryAdds<'home'>
 }
 
 export function savedClaudeManagedAccountSummary(
@@ -86,7 +96,7 @@ export function savedClaudeManagedAccountSummary(
     id: account.id,
     email: account.email,
     ...apiProviderSummary(account.apiProvider),
-    ...(displayName ? { displayName } : {}),
+    ...(displayName ? ({ displayName } satisfies SummaryAdds<'displayName'>) : {}),
     managedAuthRuntime: account.managedAuthRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,
     authMethod: account.authMethod ?? 'unknown',

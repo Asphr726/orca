@@ -2,10 +2,8 @@ import type { HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type {
-  ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState,
-  ManagedDataAccountProvider,
-  ManagedDataAccountsState
+  ManagedDataAccountProvider
 } from '../../shared/agent-accounts/managed-account-types'
 import { getWslAccountTarget } from './account-wsl-location'
 import { getManagedAccountLookupNames } from '../../shared/agent-accounts/managed-account-display-names'
@@ -37,20 +35,18 @@ type ProviderAccounts = {
   remove: (accountId: string) => Promise<void>
 }
 
-type ClaudeCodexSnapshot = {
-  claude: ClaudeRateLimitAccountsState
-  codex: CodexRateLimitAccountsState
-}
-
 /** The host refuses an account that its API provider bills without this. */
 const billedConsent = ({ flags }: HandlerContext): { allowBilled?: true } =>
   flags.get('allow-billed') === true ? { allowBilled: true } : {}
 
 function claudeAccounts(ctx: HandlerContext): ProviderAccounts {
   const { client, json } = ctx
-  const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
-  const print = async (method: string, params: { accountId: string | null; allowBilled?: true }) =>
-    printResult(await client.call<ClaudeRateLimitAccountsState>(method, params), json, (state) =>
+  const read = () => client.call('accounts.list', { refreshUsage: false })
+  const print = async (
+    method: 'accounts.selectClaude' | 'accounts.removeClaude',
+    params: { accountId: string | null; allowBilled?: true }
+  ) =>
+    printResult(await client.call(method, params), json, (state) =>
       formatAccountsBlock('Claude', state)
     )
   return {
@@ -70,7 +66,7 @@ function claudeAccounts(ctx: HandlerContext): ProviderAccounts {
 
 function codexAccounts(ctx: HandlerContext): ProviderAccounts {
   const { client, cwd, json } = ctx
-  const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
+  const read = () => client.call('accounts.list', { refreshUsage: false })
   const format = (state: CodexRateLimitAccountsState) => formatAccountsBlock('Codex', state)
   const wslTarget = getWslAccountTarget(cwd)
   return {
@@ -85,12 +81,12 @@ function codexAccounts(ctx: HandlerContext): ProviderAccounts {
     select: async (accountId) =>
       printResult(
         wslTarget
-          ? await client.call<CodexRateLimitAccountsState>('accounts.selectCodexForTarget', {
+          ? await client.call('accounts.selectCodexForTarget', {
               accountId,
               ...billedConsent(ctx),
               target: wslTarget
             })
-          : await client.call<CodexRateLimitAccountsState>('accounts.selectCodex', {
+          : await client.call('accounts.selectCodex', {
               accountId,
               ...billedConsent(ctx)
             }),
@@ -98,11 +94,7 @@ function codexAccounts(ctx: HandlerContext): ProviderAccounts {
         format
       ),
     remove: async (accountId) =>
-      printResult(
-        await client.call<CodexRateLimitAccountsState>('accounts.removeCodex', { accountId }),
-        json,
-        format
-      )
+      printResult(await client.call('accounts.removeCodex', { accountId }), json, format)
   }
 }
 
@@ -111,10 +103,7 @@ function dataAccounts(ctx: HandlerContext, provider: ManagedDataAccountProvider)
   const label = provider === 'opencode' ? 'OpenCode' : provider === 'devin' ? 'Devin' : 'Muse'
   const read = async () => {
     await assertDataAccountsSupported(ctx)
-    const response =
-      await client.call<Partial<Record<ManagedDataAccountProvider, ManagedDataAccountsState>>>(
-        'accounts.listData'
-      )
+    const response = await client.call('accounts.listData')
     const state = response.result[provider]
     if (!state) {
       throw new RuntimeClientError(
@@ -124,11 +113,12 @@ function dataAccounts(ctx: HandlerContext, provider: ManagedDataAccountProvider)
     }
     return { ...response, result: state }
   }
-  const print = async (method: string, accountId: string | null) =>
-    printResult(
-      await client.call<ManagedDataAccountsState>(method, { provider, accountId }),
-      json,
-      (state) => formatDataAccounts(label, state)
+  const print = async (
+    method: 'accounts.selectData' | 'accounts.removeData',
+    accountId: string | null
+  ) =>
+    printResult(await client.call(method, { provider, accountId }), json, (state) =>
+      formatDataAccounts(label, state)
     )
   return {
     label,

@@ -65,6 +65,7 @@ describe('the config of a Codex API provider account', () => {
       expect(synced).toEqual({
         model: 'relay-model',
         model_provider: 'orca_api',
+        cli_auth_credentials_store: 'file',
         approval_policy: 'on-request',
         mcp_servers: { docs: { command: 'docs' } },
         model_providers: {
