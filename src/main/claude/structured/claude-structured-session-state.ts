@@ -270,10 +270,10 @@ export type ClaudeAcquisitionAttempt = {
   exitProven: boolean
   finished: Promise<void>
   finish: () => void
-  /** The resolved launch: its account words a sign-in failure, its Command a start that exited. */
+  /** The resolved launch: its account and API model word a sign-in failure, its Command a start that exited. */
   launch?: Pick<
     ClaudeStructuredLaunch,
-    'account' | 'pathToClaudeCodeExecutable' | 'configuredProgram' | 'prefixArgs'
+    'account' | 'apiModel' | 'pathToClaudeCodeExecutable' | 'configuredProgram' | 'prefixArgs'
   >
 }
 

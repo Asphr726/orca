@@ -128,7 +128,7 @@ describe.each(['claude', 'codex'] as const)('a %s API provider account', (agent)
     await expect(
       updateApiProviderAccount(host, { ...edit, baseUrl: 'https://relay.example:8443/v1' })
     ).rejects.toMatchObject({ code: 'key-required' })
-    expect(await apiProviderHomeMatches(agent, join(root, account.id), account, {})).toBe(true)
+    expect(await apiProviderHomeMatches(agent, join(root, account.id), account)).toBe(true)
 
     // Agents reuse a key they already read while the command that reads it is unchanged.
     await updateApiProviderAccount(host, { ...edit, baseUrl: 'https://relay.example/v2/v1' })

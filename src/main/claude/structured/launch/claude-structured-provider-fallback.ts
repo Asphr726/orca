@@ -192,7 +192,7 @@ export function createClaudeProviderFrameFallback(
           (rowOptions.turnScope.kind === 'turn' ||
             (options?.liveRetryShown === true && claudeStreamTurnSource(retrying) !== null))
         const body = canShowLiveRetry ? { ...baseBody, liveRetryShown: true as const } : baseBody
-        const notice = display && typeof display === 'object' ? display : null
+        const notice = display && typeof display === 'object' && display.failure ? display : null
         restoreRetryRow = notice ? () => sink.appendItem(identity, body, rowOptions) : null
         sink.appendItem(identity, notice ? { ...baseBody, ...notice } : body, rowOptions)
         sink.publish()
