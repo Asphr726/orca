@@ -19,6 +19,7 @@ export type UpdaterSettingsSource = {
   getUpdateDelayDays?: () => number
   getAutomaticUpdateMode?: () => AutomaticUpdateMode
   getAutomaticUpdates?: () => boolean
+  isSelfBuilt?: boolean
   installMode?: UpdateInstallMode
 }
 
@@ -39,6 +40,10 @@ export class UpdaterSettings {
 
   get installMode(): UpdateInstallMode {
     return this.source.installMode ?? 'interactive'
+  }
+
+  get isSelfBuilt(): boolean {
+    return this.source.isSelfBuilt === true
   }
 
   get updateDelayDays(): (() => number) | null {
@@ -92,6 +97,9 @@ export class UpdaterSettings {
   }
 
   private effectiveMode(): AutomaticUpdateMode {
+    if (this.isSelfBuilt) {
+      return 'off'
+    }
     const team = this.teamPolicy()
     const currentVersion = app.getVersion()
     if (isTeamUpdatesDisabled(team, currentVersion)) {

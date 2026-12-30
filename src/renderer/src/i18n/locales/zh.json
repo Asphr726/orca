@@ -29723,6 +29723,7 @@
       "download": "打开下载页面"
     },
     "remoteUpdateBusy": "此服务器已在更新中。请在更新完成后重新检查",
+    "selfBuiltVersion": "此 Orca 为自行构建的版本，如需更新，请从源代码重新构建",
     "releaseNotReady": {
       "title": "暂无更新"
     }

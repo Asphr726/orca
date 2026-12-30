@@ -24,7 +24,7 @@ import type { UpdaterSettings } from './updater-settings'
 export class RemoteServerUpdates {
   constructor(
     private readonly updater: {
-      settings: Pick<UpdaterSettings, 'installMode'>
+      settings: Pick<UpdaterSettings, 'installMode' | 'isSelfBuilt'>
       feed: Pick<UpdateFeed, 'isSelectingBuild'>
       status: Pick<UpdateStatusPublisher, 'current' | 'pendingInstallVersion'>
       teamRules: Pick<TeamUpdateRules, 'hold'>
@@ -39,7 +39,7 @@ export class RemoteServerUpdates {
 
   support(): RemoteServerUpdateSupport {
     const { settings, installs, isUpdaterReady } = this.updater
-    if (!app.isPackaged) {
+    if (!app.isPackaged || settings.isSelfBuilt) {
       return {
         installMode: settings.installMode,
         automatic: false,

@@ -38,7 +38,9 @@ export function buildMacLocalElectronBuilderArgs({
     'electron-builder',
     '--config',
     'config/electron-builder.config.cjs',
-    '--mac'
+    '--mac',
+    // Turns official updates off: one would replace this build and drop its own changes.
+    '-c.extraMetadata.orcaSelfBuilt=true'
   ]
   const hasExplicitArch = extraArgs.some(
     (arg) => arg === '--x64' || arg === '--arm64' || arg === '--universal'

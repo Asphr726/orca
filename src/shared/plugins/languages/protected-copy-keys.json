@@ -2616,6 +2616,7 @@
     "updates.installOnQuit.summary",
     "updates.installOnQuit.title",
     "updates.releaseNotReady.title",
+    "updates.selfBuiltVersion",
     "updates.teamRequired.countdown",
     "updates.teamRequired.deadline",
     "updates.teamRequired.download",

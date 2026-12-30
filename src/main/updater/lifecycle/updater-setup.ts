@@ -177,7 +177,7 @@ export class UpdaterSetup {
     channel: ReleaseChannel,
     options?: ReleaseBuildListOptions
   ): Promise<ReleaseBuild[]> {
-    return this.updater.chosenBuilds.list(channel, options)
+    return this.updater.settings.isSelfBuilt ? [] : this.updater.chosenBuilds.list(channel, options)
   }
 
   dismissNudge(): void {

@@ -5,6 +5,7 @@ import { updaterCodedMessage } from '../../../shared/updater/updater-failure-cop
 import type { InstallHandoff } from '../install/install-handoff'
 import type { MacStagingWatch } from '../install/mac-staging-watch'
 import type { TeamUpdateRules } from '../lifecycle/team-update-rules'
+import { showSelfBuiltUpdateNotice } from '../lifecycle/self-built-app'
 import type { UpdateStatusPublisher } from '../lifecycle/update-status-publisher'
 import type { UpdaterSettings } from '../lifecycle/updater-settings'
 import { isPendingTeamRestart } from '../lifecycle/updater-state'
@@ -156,6 +157,10 @@ export class UpdateChecks {
       handoff,
       macStaging
     } = this.updater
+    if (settings.isSelfBuilt) {
+      void showSelfBuiltUpdateNotice(status.getMainWindow())
+      return
+    }
     if (
       handoff.isAdmitted ||
       macStaging.version !== null ||

@@ -21,6 +21,7 @@ import {
 import { memoizeSuccessfulLoad } from '../../../shared/concurrency/memoize-successful-load'
 import { errorMessage } from '../../../shared/errors/error-message'
 import type { PreQuitCleanupFailureMode, UpdateInstallMode } from './updater-state'
+import { readIsSelfBuiltApp } from './self-built-app'
 import type { UpdaterSetupOptions } from './updater-setup'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { hasWorkingUpdateAgents } from './update-agent-activity'
@@ -52,6 +53,7 @@ type UpdaterSetupHooks = {
   updateInstallMode?: UpdateInstallMode
   isServeMode?: boolean
   hasWorkingAgents?: () => boolean
+  isSelfBuilt?: boolean
 }
 
 type UpdaterPolicyModule = {
@@ -143,7 +145,8 @@ function buildUpdaterSetupOptions(
     getAutomaticUpdateMode: () => resolveAutomaticUpdateMode(nativeSettings.getSettings()),
     getAutomaticUpdates: () => resolveAutomaticUpdateMode(nativeSettings.getSettings()) === 'auto',
     onBeforeQuitFailure: options?.onBeforeUpdateQuitFailure,
-    installMode: options?.updateInstallMode
+    installMode: options?.updateInstallMode,
+    isSelfBuilt: options?.isSelfBuilt
   }
 }
 
@@ -156,12 +159,14 @@ async function setupAutoUpdaterWithAppProxy(
     updaterService,
     { applyProxyToElectronUpdaterSession },
     { getEmergencyUpdateFloor, watchEmergencyUpdateFloor },
-    { applyEmergencyUpdateFloor }
+    { applyEmergencyUpdateFloor },
+    isSelfBuilt
   ] = await Promise.all([
     loadUpdaterService(),
     import('./electron-updater-proxy-session'),
     import('../releases/updater-emergency-policy'),
-    import('../releases/updater-release-policy')
+    import('../releases/updater-release-policy'),
+    readIsSelfBuiltApp()
   ])
   // Seed the policy without creating a Chromium partition until a check passes preflight.
   void applyProxyToElectronUpdaterSession(nativeSettings.getSettings())
@@ -173,6 +178,7 @@ async function setupAutoUpdaterWithAppProxy(
       { applyEmergencyUpdateFloor, getEmergencyUpdateFloor, watchEmergencyUpdateFloor },
       {
         ...options,
+        isSelfBuilt,
         updateInstallMode:
           options?.updateInstallMode ??
           (options?.isServeMode !== undefined
