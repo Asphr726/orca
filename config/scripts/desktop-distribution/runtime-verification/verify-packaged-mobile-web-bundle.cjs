@@ -155,6 +155,9 @@ function servedFiles(manifest) {
 function listBundleFiles(directory, prefix = '') {
   const found = []
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name === '.DS_Store') {
+      continue
+    }
     const relativePath = prefix === '' ? entry.name : `${prefix}/${entry.name}`
     if (entry.isDirectory()) {
       found.push(...listBundleFiles(join(directory, entry.name), relativePath))

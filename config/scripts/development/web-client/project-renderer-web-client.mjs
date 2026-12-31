@@ -88,6 +88,9 @@ function visitManifestEntry(key) {
 
 function listOutputFiles(directory, prefix = '') {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isFile() && entry.name === '.DS_Store') {
+      return []
+    }
     const outputPath = prefix ? join(prefix, entry.name) : entry.name
     return entry.isDirectory()
       ? listOutputFiles(join(directory, entry.name), outputPath)

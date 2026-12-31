@@ -22,7 +22,7 @@ async function listSourceFiles(directory) {
     const entryPath = join(directory, entry.name)
     if (entry.isDirectory()) {
       files.push(...(await listSourceFiles(entryPath)))
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && entry.name !== '.DS_Store') {
       files.push(entryPath)
     }
   }
