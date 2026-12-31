@@ -8,7 +8,7 @@ import type {
 } from '../../../shared/agent-accounts/managed-account-types'
 import { API_PROVIDER_ACCOUNT_SIGN_IN_MESSAGE } from '#shared/agent-accounts/api-provider-account'
 import { claudeStateFileAsync, readClaudeFolderLoginAsync } from './claude-account-folder'
-import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
+import { parseWslUncPath } from '#shared/file-access/wsl-paths'
 import { HostCopyError } from '#shared/host-copy/host-copy-error'
 import { isClaudeFolderLoginForAccount } from '../selection/observed-claude-managed-login'
 import { claudeGlobalConfigCandidates } from '../../claude/configuration/claude-folder-trust-file'

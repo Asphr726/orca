@@ -1,13 +1,11 @@
+import { accountDistroKey } from './agent-accounts/runtime-selection'
+
 export type ClaudeAccountIdentity = {
   email?: string | null
   organizationUuid?: string | null
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
   apiProvider?: unknown
-}
-
-export function claudeAccountDistroKey(distro: string | null | undefined): string {
-  return distro?.trim().toLowerCase() || '__default__'
 }
 
 export function claudeAccountIdentityKey(account: ClaudeAccountIdentity): string | null {
@@ -20,6 +18,6 @@ export function claudeAccountIdentityKey(account: ClaudeAccountIdentity): string
     email,
     account.organizationUuid?.trim() || null,
     account.managedAuthRuntime ?? 'host',
-    account.managedAuthRuntime === 'wsl' ? claudeAccountDistroKey(account.wslDistro) : null
+    account.managedAuthRuntime === 'wsl' ? accountDistroKey(account.wslDistro) : null
   ])
 }

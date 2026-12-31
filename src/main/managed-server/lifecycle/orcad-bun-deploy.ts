@@ -1,6 +1,6 @@
 /** Deploys a Bun server over SSH only with its Node partner installed first, and settles on Node if Bun cannot serve. */
 import { join } from 'node:path'
-import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import {
   mayMoveOrcadToBun,
   orcadRuntimePairOf

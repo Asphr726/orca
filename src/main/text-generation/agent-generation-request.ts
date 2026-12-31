@@ -1,21 +1,21 @@
 import {
   generationArgumentText,
   type GenerationArgument
-} from '../../shared/source-control/ai/generation/generation-argument'
-import { conversationNameTaskPrompt } from '../../shared/source-control/ai/generation/conversation-name-generation'
+} from '#shared/source-control/ai/generation/generation-argument'
+import { conversationNameTaskPrompt } from '#shared/source-control/ai/generation/conversation-name-generation'
 import {
   textGenerationFailure,
   textGenerationFailureCodeFields
-} from '../../shared/text-generation/text-generation-failure-copy'
-import { runClaudeGenerationAttempts } from '../../shared/text-generation/launch/claude-background-run-isolation'
-import { stripPrefilledReasoningPreamble } from '../../shared/source-control/ai/generation/commit-message-agent-output'
-import type { CommandTemplateBackslash } from '../../shared/source-control/ai/generation/commit-message-prompt'
-import { isCustomAgentId } from '../../shared/source-control/ai/generation/commit-message-agent-spec'
+} from '#shared/text-generation/text-generation-failure-copy'
+import { runClaudeGenerationAttempts } from '#shared/text-generation/launch/claude-background-run-isolation'
+import { stripPrefilledReasoningPreamble } from '#shared/source-control/ai/generation/commit-message-agent-output'
+import type { CommandTemplateBackslash } from '#shared/source-control/ai/generation/commit-message-prompt'
+import { isCustomAgentId } from '#shared/source-control/ai/generation/commit-message-agent-spec'
 import {
   planCommitMessageGeneration,
   type CommitMessagePlan
-} from '../../shared/source-control/ai/generation/commit-message-plan'
-import type { ResolvedSourceControlAiGenerationParams } from '../../shared/source-control/ai/source-control-ai-operation-resolution'
+} from '#shared/source-control/ai/generation/commit-message-plan'
+import type { ResolvedSourceControlAiGenerationParams } from '#shared/source-control/ai/source-control-ai-operation-resolution'
 import { openCodeVariantRetryPlan } from '#shared/source-control/ai/generation/opencode-generation-command'
 import { cursorUnsupportedTrustRetryPlan } from './failures/cursor-unsupported-trust-retry'
 import { copilotUnavailableModelRetryPlan } from './failures/copilot-unavailable-model-retry'

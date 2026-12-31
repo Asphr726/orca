@@ -1,7 +1,7 @@
 import {
   AGENT_LAUNCH_TAB_CLOSED_CODE,
   AgentLaunchTabClosedError
-} from '../../../../../shared/agent-launch/contracts/agent-launch-tab-closed'
+} from '#shared/agent-launch/contracts/agent-launch-tab-closed'
 import {
   WorktreeCreateCollisionError,
   WORKTREE_CREATE_COLLISION_CODE

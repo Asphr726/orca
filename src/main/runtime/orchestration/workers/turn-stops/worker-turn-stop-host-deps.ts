@@ -15,6 +15,7 @@ export function hostWorkerTurnStopDeps(
   WorkerTurnStopReportDeps,
   | 'chatWaitsOnBackground'
   | 'chatRunsInTurnBackgroundCommand'
+  | 'chatSleepingUntil'
   | 'backgroundStopRequestedSince'
   | 'chatStartsPaidUse'
   | 'usageLimitStall'
@@ -26,12 +27,13 @@ export function hostWorkerTurnStopDeps(
       const record = host?.store.getRecord(sessionId)
       return !!record && host?.usageLimitAutoContinue?.startsPaidUse?.(record) === true
     },
+    chatSleepingUntil: (id) => getStructuredAgentSessionHost()?.reads.sleepingUntil(id),
     usageLimitStall: usageLimitStallTimers(deps)
   }
 }
 
 /** This process's stall timers; `deps` is read once, at the first arm. */
-export function usageLimitStallTimers(deps: () => WorkerTurnStopReportDeps): UsageLimitStallTimers {
+function usageLimitStallTimers(deps: () => WorkerTurnStopReportDeps): UsageLimitStallTimers {
   const startedAt = Date.now()
   let stalls: ChatWorkerUsageLimitStalls | undefined
   const get = () =>

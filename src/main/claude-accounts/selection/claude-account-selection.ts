@@ -10,7 +10,6 @@ import {
   normalizeManagedAccountDisplayName,
   withManagedAccountDisplayName
 } from '../../../shared/agent-accounts/managed-account-display-names'
-import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { clearUnsharedClaudeHomeHolds } from '../../rate-limits/providers/claude/claude-usage-holds'
 import type { DefaultLogin, SelectionRouter } from './claude-listing-logins'
@@ -29,6 +28,7 @@ import {
   setSelectedClaudeAccountIdForTarget,
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
+import type { Store } from '../../persistence/loading-store/store'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import {
   AUTOMATIC_API_SWITCH_OFF_MESSAGE,
@@ -74,7 +74,7 @@ export type ClaudeAccountSettings = Pick<
   | 'automaticAccountSwitchFloors'
 >
 
-export type ClaudeAccountStore = {
+export type ClaudeAccountStore = Pick<Store, 'updateSettingsAndFlush'> & {
   getSettings: () => ClaudeAccountSettings &
     Partial<Pick<GlobalSettings, 'automaticAccountSwitching' | 'automaticSwitchingToApiAccounts'>>
   updateSettings: (
@@ -228,14 +228,22 @@ export class ClaudeAccountSelection {
       console.warn('[claude-accounts] Could not delete the account folder:', error)
       throw new Error(CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE)
     }
-    const { claudeManagedAccounts, managedAccountDisplayNames: display } = this.store.getSettings()
-    const accounts = claudeManagedAccounts.filter((entry) => entry.id !== accountId)
-    const names = withManagedAccountDisplayName(display, 'claude', accountId, null)
     this.rateLimits.deleteAccountReadings?.('claude', accountId)
-    this.saveSettings({
-      claudeManagedAccounts: accounts,
-      ...(names ? { managedAccountDisplayNames: names } : {})
-    })
+    invalidateClaudeLoginRenewalChecks()
+    // A delayed save could bring back a row without its login after a crash.
+    const { claudeManagedAccounts: accounts } = await this.store.updateSettingsAndFlush(
+      {},
+      {
+        notifyListeners: true,
+        deriveUpdates: ({ claudeManagedAccounts, managedAccountDisplayNames: display }) => {
+          const names = withManagedAccountDisplayName(display, 'claude', accountId, null)
+          return {
+            claudeManagedAccounts: claudeManagedAccounts.filter(({ id }) => id !== accountId),
+            ...(names ? { managedAccountDisplayNames: names } : {})
+          }
+        }
+      }
+    )
     await removeApiProviderKeyOf(account)
     this.rateLimits.evictInactiveClaudeCache(accountId)
     const { router } = this.runtimeAuth

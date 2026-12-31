@@ -3,7 +3,8 @@ import {
   readAttachmentProblem,
   readModelFailureFields,
   type AgentSessionAgentSwitchFailure,
-  type AgentSessionAttachmentProblem
+  type AgentSessionAttachmentProblem,
+  type AgentSessionCliTooOld
 } from './agent-session-failure-details'
 import type { AgentSessionAccountKind } from './agent-session-availability'
 import {
@@ -22,6 +23,10 @@ import {
   apiProviderRefusalField,
   type ApiProviderRefusalCode
 } from '../../agent-accounts/api-provider-account'
+import {
+  readAgentSessionStartProblem,
+  type AgentSessionStartProblem
+} from './agent-session-start-problem'
 import { wslOfflineField, type AgentSessionWslOfflineField } from './agent-session-wsl-offline'
 import { readFailedMcpServer } from './agent-session-mcp-server-failure'
 import { STATUS_ROW_ONLY_FAILURE_KINDS } from './agent-session-status-row-failure-kinds'
@@ -210,16 +215,22 @@ export type AgentSessionFailureFact = AgentSessionWslOfflineField & {
   requestTimeout?: AgentSessionRequestTimeout
   /** On `startFailed`: the configured MCP server the agent's own start rejection blamed. */
   failedMcpServer?: string
+  /** On `startFailed`: why Orca's background service started no agent; `detail` holds only an error code. */
+  startProblem?: AgentSessionStartProblem
   /** On `modelUnavailable`: the first agent release that can use what was refused, when the
    *  running agent reported an older one. A fixed capability boundary, never the installed version. */
   agentUpdate?: string
   /** On `modelUnavailable`: the agent said it has no such model. Absent, the model may still work. */
   modelConfirmedGone?: true
+  /** On `modelUnavailable`: the agent refused the model because its CLI is too old. */
+  cliTooOld?: AgentSessionCliTooOld
   /** On `agentSwitchFailed`: the target agent and why the switch could not run. */
   agentSwitch?: AgentSessionAgentSwitchFailure
   /** On `providerRejected`: classified before truncation as Google's exact 403 prediction denial. */
   predictionPermissionDenied?: true
   apiProviderRefusal?: ApiProviderRefusalCode
+  /** On `providerResponseFailed`: the login works, but its account has no plan the agent may use. */
+  noSubscription?: true
 }
 
 type AgentSessionBackgroundStop = 'task' | 'all'
@@ -271,13 +282,21 @@ export function agentSessionFailureFact<TKind extends AgentSessionFailureKind>(
     ...(kind === 'startFailed' && extra.failedMcpServer
       ? { failedMcpServer: extra.failedMcpServer }
       : {}),
+    ...(kind === 'startFailed' && extra.startProblem ? { startProblem: extra.startProblem } : {}),
     ...(kind === 'modelUnavailable' ? readModelFailureFields(extra) : {}),
     ...(extra.agentSwitch ? { agentSwitch: extra.agentSwitch } : {}),
     ...(kind === 'providerRejected' && extra.predictionPermissionDenied === true
       ? { predictionPermissionDenied: true as const }
+      : {}),
+    ...(kind === 'providerResponseFailed' && extra.noSubscription === true
+      ? { noSubscription: true as const }
       : {})
   }
 }
+
+/** The account can't run a turn until something changes on it: a sign-in, or its plan. */
+export const failureRefusesLogin = (fact: AgentSessionFailureFact | undefined): boolean =>
+  fact?.kind === 'notSignedIn' || fact?.noSubscription === true
 
 function isProviderDiagnostic(value: unknown): value is ProviderDiagnostic {
   return (
@@ -346,11 +365,13 @@ export function readAgentSessionFailureFact(value: unknown): AgentSessionFailure
       : {}),
     ...(requestTimeout ? { requestTimeout } : {}),
     failedMcpServer: readFailedMcpServer(value.failedMcpServer),
+    startProblem: readAgentSessionStartProblem(value.startProblem),
     ...readModelFailureFields(value),
     ...(agentSwitch ? { agentSwitch } : {}),
     ...(value.kind === 'providerRejected' && value.predictionPermissionDenied === true
       ? { predictionPermissionDenied: true as const }
-      : {})
+      : {}),
+    ...(value.noSubscription === true ? { noSubscription: true as const } : {})
   })
 }
 
@@ -394,5 +415,3 @@ export function withProviderDiagnostic<TError extends Error>(
 ): TError {
   return diagnostic ? Object.assign(error, { providerDiagnostic: diagnostic }) : error
 }
-
-export { agentSessionFailureDetailText } from './agent-session-failure-quoted-detail'

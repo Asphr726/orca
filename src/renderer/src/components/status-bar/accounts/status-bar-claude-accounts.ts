@@ -9,12 +9,13 @@ import {
   isBrokenApiProviderAccount
 } from '@/lib/provider-accounts/api-provider-account-copy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
-  claudeAccountIdentityKey,
-  claudeAccountDistroKey
-} from '../../../../../shared/claude-account-identity'
+  resolveRuntimeSelection as resolveClaudeRuntimeSelection,
+  accountDistroKey as claudeAccountDistroKey
+} from '#shared/agent-accounts/runtime-selection'
+import { claudeAccountIdentityKey } from '../../../../../shared/claude-account-identity'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
+import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { translate } from '@/i18n/i18n'
 import {
   getClaudeAccountOrganizationLabel,
@@ -42,6 +43,7 @@ function accountIdentities(accounts: ClaudeStatusAccount[], activeId: string | n
     {
       selected?: ClaudeStatusAccount
       representative: ClaudeStatusAccount
+      ids: string[]
       usable?: ClaudeStatusAccount
     }
   >()
@@ -51,7 +53,11 @@ function accountIdentities(accounts: ClaudeStatusAccount[], activeId: string | n
     left.id.localeCompare(right.id)
   for (const account of accounts) {
     const key = claudeAccountIdentityKey(account) ?? `record:${account.id}`
-    const current = identities.get(key) ?? { representative: account }
+    let current = identities.get(key)
+    if (!current) {
+      current = { representative: account, ids: [] }
+    }
+    current.ids.push(account.id)
     if (account.id === activeId) {
       current.selected = account
     }
@@ -160,11 +166,11 @@ export function buildClaudeStatusSwitchGroups(
       targets: [
         {
           id: null,
-          label: translate('auto.components.status.bar.StatusBar.c676918adc', 'System default'),
+          label: cliLoginLabel('claude', translate),
           active: activeId === null,
           runtimeTarget: target
         },
-        ...identities.map(({ selected, representative, usable }) => {
+        ...identities.map(({ selected, representative, usable, ids }) => {
           const account = selected ?? usable ?? representative
           if (account.apiProvider) {
             return {
@@ -180,6 +186,7 @@ export function buildClaudeStatusSwitchGroups(
             translate('accounts.claude.personalOrganization', 'Personal')
           return {
             id: account.id,
+            identityIds: ids,
             usageAccountId: usable?.id ?? account.id,
             usableAccountId: usable?.id ?? null,
             ...(account.runsOnSystemDefault ? { runsOnSystemDefault: true } : {}),

@@ -19,6 +19,11 @@ import {
   trackAccountAddition
 } from './sign-in/account-add-cancel-target'
 import type { AccountsPaneSectionModel } from './accounts-pane-types'
+import { getClaudeCliLoginState } from '#shared/agent-accounts/claude/claude-system-default-auth-warning'
+import { getObservedAccountUsage } from '#shared/agent-usage/rate-limits/account-usage-observations'
+import type { ClaudeRateLimitAccountsState } from '#shared/agent-accounts/managed-account-types'
+import { getProviderAccountActiveIdForView } from '../../provider-accounts/provider-account-visibility'
+import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
 
 type ReceiveLink = (url: string) => void
 
@@ -59,7 +64,7 @@ export function useAddAccount(
       addition.target.environmentId === accountOwner.environmentId
     : addition?.target.kind === 'local' &&
       addition.runtime.runtime === target.runtime &&
-      addition.runtime.wslDistro === target.wslDistro
+      addition.runtime.wslDistro?.toLowerCase() === target.wslDistro?.toLowerCase()
   const linkSupported =
     provider === 'claude'
       ? canOfferClaudeSignInLink(target.runtime)
@@ -70,6 +75,31 @@ export function useAddAccount(
         ? window.api.codexAccounts.cancelPendingLogin()
         : window.api.claudeAccounts.cancelPendingLogin()
     )
+  /** Codex puts a new account in use by itself. Claude only saves it, so with no other login to use,
+   *  switch to it. */
+  const putClaudeInUse = async (next: ClaudeRateLimitAccountsState) => {
+    const added = next.accounts.filter(
+      ({ id }) => !model.claudeAccounts.accounts.some((account) => account.id === id)
+    )
+    const nothingToUse =
+      !getProviderAccountActiveIdForView(next, accountRuntime) &&
+      getClaudeCliLoginState({
+        runtime: accountRuntime.runtime,
+        email: next.systemDefaultEmail,
+        systemDefaultNeedsSignIn: next.systemDefaultNeedsSignIn,
+        reading: getObservedAccountUsage(model.claudeAccountUsage, {
+          accountId: null,
+          runtime: accountRuntime.runtime,
+          wslDistro: accountRuntime.wslDistro ?? null
+        })
+      }) === 'missing'
+    return added.length !== 1 || !nothingToUse
+      ? next
+      : // Without the switch it is still a saved account, and the pane says to select it.
+        selectClaudeProviderAccount(accountOwner, { ...target, accountId: added[0].id }).catch(
+          () => next
+        )
+  }
   const add = () => {
     reveal(`accounts-${provider}`)
     if (addition) {
@@ -77,15 +107,16 @@ export function useAddAccount(
     }
     if (provider === 'claude') {
       void runClaudeAccountAction('adding', () =>
-        trackAccountAddition(provider, accountOwner, accountRuntime, (receive) =>
-          remote
+        trackAccountAddition(provider, accountOwner, accountRuntime, async (receive) => {
+          const next = await (remote
             ? signInClaudeAccountOnHost(accountOwner)
             : withCopiedClaudeLink(
                 linkSupported,
                 window.api.claudeAccounts.add({ ...target, copyLink: linkSupported }),
                 receive
-              )
-        )
+              ))
+          return putClaudeInUse(next)
+        })
       )
     } else {
       void runCodexAccountAction('adding', () =>
@@ -125,12 +156,14 @@ export function useAddAccount(
   const apiKeyLabel = t('accounts.apiProvider.addOption', 'Use an API key…')
   const button =
     pending && !row ? (
-      <AccountRowActionButton
-        className="size-8"
-        icon={<X />}
-        label={t('accounts.antigravity.chatCancelSignIn', 'Cancel sign-in')}
-        onClick={cancel}
-      />
+      <span data-cancel-sign-in="">
+        <AccountRowActionButton
+          className="size-8"
+          icon={<X />}
+          label={t('accounts.antigravity.chatCancelSignIn', 'Cancel sign-in')}
+          onClick={cancel}
+        />
+      </span>
     ) : (
       <AddAccountDropdown provider={getAgentLabel(provider)} disabledReason={disabledReason}>
         <DropdownMenuItem onSelect={add}>
@@ -156,5 +189,6 @@ export function useAddAccount(
         />
       </AddAccountDropdown>
     )
-  return { button, row, pending, otherHostPrompt: here ? null : hostPrompt }
+  const signInNew = { start: add, disabled: pending || Boolean(disabledReason) }
+  return { button, row, pending, signInNew, otherHostPrompt: here ? null : hostPrompt }
 }

@@ -1,10 +1,15 @@
-import { findTrustedCodexSessionResume, trustedCodexResumeHomes } from './codex-session-resume-home'
 import { ApiProviderRefusalError } from '#shared/agent-accounts/api-provider-account'
 import { isApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import { CODEX_API_PROVIDER_ID } from '../../../providers/accounts/api-provider/codex-api-provider-config'
 import { readCodexRolloutModelProvider } from '../rollouts/codex-rollout-session-meta'
+import { isAutomaticSwitchingOn } from '#shared/settings/automatic-account-switching'
+import { isPerAccountManagedCodexHome } from '#shared/ai-vault/resume/ai-vault-resume-preparation'
+import { lstatIfPresent, sameFile } from '../bridges/codex-legacy-session-copy-name-ops'
+import { codexRolloutLocation } from './codex-rollout-path-in-home'
+import { findTrustedCodexSessionResume, trustedCodexResumeHomes } from './codex-session-resume-home'
 import { prepareCodexPinnedLaunchHome as prepareCodexPinnedLaunchHomeWithDeps } from './codex-pinned-launch-home-preparation'
 import { prepareCodexSessionResume } from './codex-session-resume-preparation'
+import { cancelCodexThreadArchive } from '../archive/codex-thread-archive'
 import {
   prepareCodexAccountRestartResume,
   prepareLegacySharedCodexSessionResume,
@@ -18,10 +23,13 @@ import {
   getSystemCodexHomePath,
   resolveOrcaManagedCodexHomePath
 } from '../../configuration/homes/codex-home-paths'
-import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE } from '../../../pty/host-env/codex-home'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import {
+  CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE,
+  codexHomePathsEqual
+} from '../../../pty/host-env/codex-home'
 import type { PrepareCodexSessionResume } from '../../../pty/host-env/types'
 import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 import { startCodexThreadLockProbe, WRITER_LOCKS } from '../shared-store/codex-thread-writer-locks'
@@ -34,9 +42,17 @@ import {
   assertCodexAutomaticResumeOwnerEligible,
   assertCrossHomeSharingAllowed,
   isCodexHostHomeBlocked,
+  resolveCodexHostHomeOwner,
   resolveEligibleSelectedCodexTarget,
   type CodexResumeBlockedSelectionInput
 } from './codex-resume-account-eligibility'
+
+import {
+  restoreArchivedResumeSource,
+  restoreThreadIfArchived,
+  trustedSavedHome,
+  restoreAccountRollout
+} from './codex-session-resume-archived-source'
 
 async function resolveWriterLockDirs(homes: string[], create: boolean) {
   const dirs = new Map<string, string>()
@@ -67,6 +83,15 @@ async function probeWindowsCodexThreadWriter(
   }
 }
 
+let accountFileChecks = Promise.resolve()
+const hung = new Set<string>()
+
+function requireAccountFileCapacity(id: string): void {
+  if (hung.has(id) || hung.size >= 2) {
+    throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+  }
+}
+
 export function createCodexSessionResumeLaunchPreparation(deps: {
   getRuntimeHome: () => Pick<
     CodexRuntimeHomeService,
@@ -92,15 +117,20 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     )
   }
 
-  const prepareCodexSessionResumeForLaunch: PrepareCodexSessionResume = async (args) => {
+  async function prepareCodexSessionResumeForLaunch(
+    args: Parameters<PrepareCodexSessionResume>[0],
+    systemOnly?: boolean
+  ): ReturnType<PrepareCodexSessionResume> {
     const runtimeHome = deps.getRuntimeHome()
     const initialSettings = deps.getSettings()
     if (args.target.runtime === 'wsl' || !runtimeHome || !initialSettings) {
       return null
     }
     const systemHomePath = getSystemCodexHomePath()
-    const trustedHomes = trustedCodexResumeHomes(runtimeHome, systemHomePath)
-    const automaticSwitching = initialSettings.automaticAccountSwitching === true
+    const trustedHomes = systemOnly
+      ? [systemHomePath]
+      : trustedCodexResumeHomes(runtimeHome, systemHomePath)
+    const automaticSwitching = isAutomaticSwitchingOn(initialSettings, 'codex')
     const sharingEnabled = isCodexHistorySharedAcrossAccounts(initialSettings)
     const preserveSourceHome = args.useSelectedAccount === false
     let effectiveUseSelectedAccount =
@@ -121,6 +151,67 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
         transcriptPath = undefined
       }
     }
+    // Before any path check below: a running archive would move the rollout out from under it.
+    await cancelCodexThreadArchive(args.providerSession.id)
+    const location = transcriptPath && codexRolloutLocation(transcriptPath)
+    const saved = location && isPerAccountManagedCodexHome(location.home) ? location : undefined
+    let systemPath = saved && join(systemHomePath, saved.tail)
+    const savedHome = saved && (await trustedSavedHome(saved.home, trustedHomes.slice(1)))
+    if (saved && savedHome && !codexHomePathsEqual(savedHome, saved.home)) {
+      transcriptPath = join(savedHome, saved.tail)
+    }
+    if (args.savedCodexAccountId) {
+      transcriptPath = await repairSystemPath(transcriptPath, args.savedCodexAccountId)
+    }
+    async function repairSystemPath(path: string | undefined, id: string) {
+      if (systemOnly || automaticSwitching || args.accountRestart || args.useSelectedAccount) {
+        return path
+      }
+      if (!path || !location || !codexHomePathsEqual(location.home, systemHomePath)) {
+        return path
+      }
+      const home = initialSettings?.codexManagedAccounts.find((a) => a.id === id)?.managedHomePath
+      if (!home || !trustedHomes.some((trusted) => codexHomePathsEqual(trusted, home))) {
+        throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+      }
+      requireAccountFileCapacity(id)
+      let system = await lstatIfPresent(path).catch(() => null)
+      if (!system && (await restoreThreadIfArchived(args.providerSession.id, home))) {
+        system = await lstatIfPresent(path).catch(() => null)
+      }
+      if (!system?.isFile()) {
+        return path
+      }
+      const candidate = join(home, location.tail)
+      const repair = accountFileChecks.then(async () => {
+        requireAccountFileCapacity(id)
+        const current = deps.getSettings()
+        if (!current || resolveCodexHostHomeOwner(home, systemHomePath, current) !== id) {
+          throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+        }
+        // Let a busy main thread deliver completed reads before declaring a stall.
+        let timer: ReturnType<typeof setTimeout>
+        const timeout = new Promise<void>((resolve) => {
+          timer = setTimeout(() => setImmediate(resolve), 500)
+        })
+        const read = lstatIfPresent(candidate)
+        const account = await Promise.race([read, timeout]).finally(() => clearTimeout(timer))
+        if (account === undefined) {
+          hung.add(id)
+          const clear = () => hung.delete(id)
+          void read.then(clear, clear)
+          throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+        }
+        return account?.isFile() && sameFile(account, system) ? candidate : path
+      })
+      accountFileChecks = repair.then(
+        () => undefined,
+        () => undefined
+      )
+      return repair.catch((cause) => {
+        throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE, { cause })
+      })
+    }
     await settleLegacySessionCopyBeforeResume(transcriptPath, resolveOrcaManagedCodexHomePath())
     const observations = () => deps.getRateLimits?.()?.cachedAccountUsage('codex', true)
     const now = () => (deps.now ?? Date.now)()
@@ -138,6 +229,8 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
         systemCodexHomePath: systemHomePath,
         expectedSelectedAccountId,
         requireSharing: requireCrossHomeSharing,
+        automaticRedirect:
+          requireCrossHomeSharing && args.useSelectedAccount === undefined && !args.accountRestart,
         settings: deps.getSettings(),
         observations: observations(),
         now: (deps.now ?? Date.now)()
@@ -151,10 +244,14 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     }
     const runsOnApi = async (rollout: string): Promise<boolean> =>
       (await readCodexRolloutModelProvider(rollout)) === CODEX_API_PROVIDER_ID
-    const preparation = await prepareCodexSessionResume({
+    const resume: Parameters<typeof prepareCodexSessionResume>[0] = {
       ...lookup,
       transcriptPath,
-      resolveVerifiedResumeHome: async (sessionSource) => {
+      resolveVerifiedResumeHome: async (verifiedSource) => {
+        const sessionSource = await restoreArchivedResumeSource(
+          args.providerSession.id,
+          verifiedSource
+        )
         const apiThread = await runsOnApi(sessionSource.transcriptPath)
         // Another provider bills the thread there, and it needs a copy to continue.
         const changesProvider = async (home: string): Promise<boolean> =>
@@ -328,14 +425,31 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
         }
         return resumeHome
       }
-    })
-    if (
-      preparation.outcome === 'fresh' &&
-      automaticSwitching &&
-      args.useSelectedAccount === true &&
-      (preparation.claimedCodexProvenance || !transcriptPath)
-    ) {
-      throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+    }
+    let preparation = await prepareCodexSessionResume(resume)
+    // Codex can still require the original account path after sharing stops.
+    if (preparation.outcome === 'fresh' && systemPath && transcriptPath) {
+      if (savedHome) {
+        const restored = await restoreAccountRollout(
+          savedHome,
+          transcriptPath,
+          systemHomePath,
+          systemPath,
+          sharingEnabled
+        )
+        if (restored === 'missing') {
+          systemPath = undefined
+        }
+        if (restored === 'restored') {
+          preparation = await prepareCodexSessionResume(resume)
+          if (preparation.outcome === 'fresh') {
+            throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+          }
+        }
+      }
+      if (!savedHome && !automaticSwitching && !args.useSelectedAccount) {
+        throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+      }
     }
     if (preparation.outcome === 'fresh') {
       // A removed API account takes its home along; a shared copy still tells who billed the thread.
@@ -345,6 +459,20 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
           : null
       if (copy && (await runsOnApi(copy.transcriptPath))) {
         throw new ApiProviderRefusalError('thread-account-gone')
+      }
+      // Try the shared copy only after provenance has checked compressed and archived rollouts.
+      if (systemPath && systemPath !== transcriptPath) {
+        return prepareCodexSessionResumeForLaunch(
+          { ...args, providerSession: { ...args.providerSession, transcriptPath: systemPath } },
+          true
+        )
+      }
+      if (
+        automaticSwitching &&
+        args.useSelectedAccount === true &&
+        (preparation.claimedCodexProvenance || !transcriptPath)
+      ) {
+        throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
       }
       return preparation
     }

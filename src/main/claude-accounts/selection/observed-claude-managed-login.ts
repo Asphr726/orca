@@ -1,7 +1,7 @@
 import type {
   ClaudeManagedAccount,
   ClaudeManagedAccountSummary
-} from '../../../shared/agent-accounts/managed-account-types'
+} from '#shared/agent-accounts/managed-account-types'
 import {
   getManagedAccountDisplayName,
   type ManagedAccountDisplayNames

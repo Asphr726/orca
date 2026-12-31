@@ -50,9 +50,7 @@ export function apiProviderAccountCardParts({
         <ApiProviderBadge t={t} />
         {runtimeTag}
         {broken ? (
-          <AccountCardTag tone="attention">
-            {t('accounts.apiProvider.needsEditing', 'Needs editing')}
-          </AccountCardTag>
+          <AccountCardTag>{t('accounts.apiProvider.needsEditing', 'Needs editing')}</AccountCardTag>
         ) : null}
       </>
     ),
@@ -76,7 +74,10 @@ export function apiProviderAccountCardParts({
         <p className="pl-6 text-xs text-muted-foreground">{selectElsewhereReason}</p>
       ) : undefined,
     stackActions: broken && manageable,
-    actions: (
+    action: undefined,
+    offer: undefined,
+    problem: null,
+    menu: (
       <>
         {broken && manageable ? (
           <Button

@@ -1,6 +1,7 @@
 import * as correctionRows from '../../subagents/claude-provisional-row-corrections'
 import { adoptKeptClaudeWork } from '../../relay/claude-kept-turn'
 import { ClaudeTaskInvocations } from '../../background-tasks/claude-task-invocations'
+import { ClaudeCommandOutputTails } from './claude-command-output-tails'
 import { ClaudeJournalBoundDelivery } from './claude-journal-bound-delivery'
 import type * as contract from './claude-journal-translator-contract'
 import * as items from './claude-structured-item-translation'
@@ -43,6 +44,7 @@ import { createClaudeFinalOutputCoverage } from './claude-final-output-coverage'
 import { withClaudeConversationContent } from './claude-internal-message-content'
 import { observeClaudeRootCycleFrame } from './claude-root-cycle-observation'
 import * as pluginInput from './claude-plugin-input-failure-journal'
+import { createClaudeReplyBoundary } from './claude-reply-boundary'
 
 export function createClaudeJournalTranslator(
   deps: contract.ClaudeJournalTranslatorDeps
@@ -75,6 +77,7 @@ export function createClaudeJournalTranslator(
     onContextUsagePersisted: () => context.clearLiveIfIdle()
   })
   const context = new ClaudeContextFacts(turn, deps.sink)
+  const markFinishedReply = createClaudeReplyBoundary({ sink: deps.sink, turn })
   const turnActivity = createClaudeTurnActivityPublisher(turn, deps.sink)
   const promptCache = new ClaudePromptCacheClock()
   const fallbackId = deps.fallbackIdPrefix ?? 'acquisition'
@@ -127,7 +130,15 @@ export function createClaudeJournalTranslator(
   const flush = (): void => streams.forEach((stream) => stream.flush())
   const unbind = checkpoints.bindClaudeUnsavedText(deps.sink, streams)
 
+  const commandOutput = new ClaudeCommandOutputTails({
+    sink: deps.sink,
+    tools,
+    place: deps.commandOutputPlace ?? (() => null),
+    stampFor: (toolUseId) => corrections.stampFor(toolOrigins.childOwnerRef(toolUseId))
+  })
+
   const messageContext: messages.ClaudeMessageJournalContext = {
+    commandOutput,
     sink: deps.sink,
     tools,
     streamedBlocks,
@@ -144,7 +155,7 @@ export function createClaudeJournalTranslator(
       deps.account,
       deps.model,
       deps.externalAuth,
-      () => context.cliVersion,
+      () => ({ owner: deps.cliOwner?.() ?? 'unknown', version: context.cliVersion }),
       deps.apiAccount
     ),
     usageLimits,
@@ -169,6 +180,7 @@ export function createClaudeJournalTranslator(
     flush()
     corrections.abandon()
     usageLimits.clearPending()
+    commandOutput.stopAll()
     backgroundTasks.settleSession()
     turnActivity.reset()
     pluginInput.settleClaudeInterruptedTurn(turn, observedAt, failed, stopCheck)
@@ -190,6 +202,7 @@ export function createClaudeJournalTranslator(
       observeClaudeRootCycleFrame(event, { context, turn, deps, turnScope })
       promptCache.observe(event)
       usageLimits.observe(event.message, at, turn.usageLimitAttempt, event.startedSend)
+      markFinishedReply(event.message)
       if (absorbClaudeCommandFrame(messageContext, event.message, at)) {
         return
       }
@@ -217,6 +230,7 @@ export function createClaudeJournalTranslator(
       claudeResults.journalClaudeResult(resultContext, event.message, at, event.commandAnswer)
     } else if (event.type === 'message') {
       backgroundTasks.observe(event.message, at)
+      commandOutput.observe(event.message)
       messageContext.assistantFailures.observe(event.message)
       messageContext.assistantFailures.authRetry(event.message, turn.command ? null : turn.id)
       if (
@@ -313,6 +327,7 @@ export function createClaudeJournalTranslator(
       adoptKeptClaudeWork(turn, tools, kept, backgroundTasks, subagents, toolOrigins)
     },
     dispose: () => {
+      commandOutput.stopAll()
       delivery.dispose()
       flush()
       context.dispose()
