@@ -18,8 +18,13 @@ export function botOfSession(
   sessionId: string,
   host: SessionLookup | null = getStructuredAgentSessionHost()
 ): Bot | null {
-  const workspaceId = host?.deps?.store.getConversation(sessionId)?.location.workspaceId
-  return botOfHomeWorkspace(bots.list(), workspaceId)
+  const location = host?.deps?.store.getConversation(sessionId)?.location
+  const bound = location?.projectBot
+  return bound
+    ? (bots
+        .list()
+        .find((bot) => bot.id === bound.botId && bot.folderWorkspaceId === bound.homeId) ?? null)
+    : botOfHomeWorkspace(bots.list(), location?.workspaceId)
 }
 
 /** Whether a session lives in a bot's home, where a closed tab leaves it running in the bot's Activity. */

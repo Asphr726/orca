@@ -59,10 +59,14 @@ export function botChatMailReachNow(
     runtime.parts.orchestration.getOrchestrationDb()
   )
   const root = createCanonicalOrcaSessionResolver(store)
+  const belongs = (location: typeof record.location) =>
+    location.projectBot
+      ? location.projectBot.homeId === bot.folderWorkspaceId &&
+        location.projectBot.workspaceId === location.workspaceId
+      : Boolean(botOfHomeWorkspace([bot], location.workspaceId))
   if (reach.kind === 'ended') {
     // Whichever session of the chat was named: a /clear successor's id closes with its chat too.
-    return botOfHomeWorkspace([bot], record.location.workspaceId) &&
-      !isBotBackgroundRun(runtime.parts.bots.lookAround, record)
+    return belongs(record.location) && !isBotBackgroundRun(runtime.parts.bots.lookAround, record)
       ? { kind: 'closed' }
       : { kind: 'unavailable' }
   }
@@ -73,7 +77,7 @@ export function botChatMailReachNow(
   if (
     !isOrcaSessionId(live.sessionId) ||
     root(live.sessionId) !== id ||
-    !botOfHomeWorkspace([bot], live.location.workspaceId) ||
+    !belongs(live.location) ||
     isBotBackgroundRun(runtime.parts.bots.lookAround, live)
   ) {
     return { kind: 'unavailable' }

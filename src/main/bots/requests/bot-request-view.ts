@@ -371,10 +371,17 @@ export function botRequestPayload(
   from: string,
   images: readonly string[] = [],
   questionLinked = false,
-  senderPayload?: string
+  senderPayload?: string,
+  projectSource?: {
+    sessionId: string
+    projectId: string | null
+    repoId: string
+    workspaceId: string
+  }
 ): string {
   return JSON.stringify({
     botRequest: botRequestView(record, messageId, from, questionLinked),
+    ...(projectSource ? { projectSource } : {}),
     ...(images.length > 0 ? { images } : {}),
     ...(senderPayload === undefined ? {} : { senderPayload: parsedOrRaw(senderPayload) })
   })

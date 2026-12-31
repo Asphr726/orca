@@ -1,4 +1,7 @@
+import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
+import { projectChatBot, projectChatHome } from '../workspaces/project-chat-binding'
+import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import {
   createBotProviderSwitchWiring,
@@ -148,7 +151,16 @@ export function botStructuredSessionWiring(
     return bot ? withChoices(bot) : null
   }
   const botOfRecord = (r: Pick<AgentSessionRecord, 'location'>) =>
-    lookup.byHome(r.location.workspaceId)
+    r.location.projectBot
+      ? projectChatBot(r.location, botById(r.location.projectBot.botId), deps.store())
+      : lookup.byHome(r.location.workspaceId)
+  const boundLocation = (id: string) => readAgentSessionRecordStore()?.getRecord(id)?.location
+  const sessionBot = (id: string, botId: string) => {
+    const location = boundLocation(id)
+    return location?.projectBot ? (botOfRecord({ location }) ?? undefined) : botById(botId)
+  }
+  const skillsFolder = (botId: string, id: string) =>
+    botLinkedSkillsFolder(boundLocation(id)?.projectBot ? `${botId}-chat-${id}` : botId)
   const readOnlySession = (id: string): 'look-around' | 'reply-only' | null =>
     deps.lookAround.botOfLook(id) !== null
       ? 'look-around'
@@ -188,19 +200,19 @@ export function botStructuredSessionWiring(
       deps.work.turnNote(sessionId, message, (botId) => rulesOwner(botId)?.choices),
     deps.bots.memory,
     {
-      projects: (botId) => {
-        const bot = botById(botId)
+      projects: (botId, id) => {
+        const bot = sessionBot(id, botId)
         const ids = bot ? mergeBotEffectiveSkillRepoIds(bot, deps.store()) : []
         return ids.length > 0 ? ids : null
       },
       launchScanned: (sessionId) => launchScans.get(sessionId)?.ids ?? null,
-      disabledSkills: (id) => disabledOf(botById(id)),
+      disabledSkills: (botId, id) => disabledOf(sessionBot(id, botId)),
       launchDisabledSkills: (sessionId) => launchScans.get(sessionId)?.disabled,
       codeWork: (botId) => rulesOwner(botId)?.choices.codeWork,
       launchCodeWork: (sessionId) => launchScans.get(sessionId)?.codeWork,
       listed: async (botId, projects, sessionId, forWorker) => {
         const store = deps.store()
-        const disabled = disabledOf(botById(botId), store)
+        const disabled = disabledOf(sessionBot(sessionId, botId), store)
         const owner = rulesOwner(botId)
         if (!owner) {
           return null
@@ -217,7 +229,7 @@ export function botStructuredSessionWiring(
         const synced = await linkedSkillProjects(
           { skillProjects: [...projects] },
           store.getRepos(),
-          botLinkedSkillsFolder(botId),
+          skillsFolder(botId, sessionId),
           disabled
         ).catch((error: unknown) => {
           console.warn('[bots] linked project skills could not be linked', botId, error)
@@ -231,7 +243,8 @@ export function botStructuredSessionWiring(
         return linkedSkillsSection({ ...linked, forWorker, codeWork }, [], true)
       }
     },
-    deps.recentChats,
+    async (botId, id) =>
+      boundLocation(id)?.projectBot ? null : (deps.recentChats?.(botId, id) ?? null),
     deps.unansweredQuestionNote,
     rulesOwner,
     undefined,
@@ -244,14 +257,14 @@ export function botStructuredSessionWiring(
     })
   })
   /** The bot's linked-skills folder brought up to date; rejects when it can't be. */
-  const syncLinkedSkills = async (bot: Bot) => {
+  const syncLinkedSkills = async (bot: Bot, sessionId: string) => {
     const store = deps.store()
     const ids = mergeBotEffectiveSkillRepoIds(bot, store)
     const disabled = getBotProjectDisabledSkills(bot, store)
     const { linked, unread, offline } = await linkedSkillProjects(
       { ...bot, skillProjects: ids },
       store.getRepos(),
-      botLinkedSkillsFolder(bot.id),
+      skillsFolder(bot.id, sessionId),
       disabled
     )
     // An unread project counts as not scanned, so a turn lists it once its distro runs.
@@ -265,9 +278,26 @@ export function botStructuredSessionWiring(
   const mentions = createBotSessionMentions({ botById, ...deps })
   const sessionInstructions = createBotSessionInstructionsResolver(turnContext, deps)
   return {
-    resolveSessionInstructions: (record, ...launch) => {
+    resolveSessionInstructions: async (record, ...launch) => {
       deps.writerLines?.forget(record.sessionId)
       const bot = ownSkills.noteSession(record)
+      const binding = record.location.projectBot
+      if (binding && bot) {
+        const [cwd, skills, eachStart] = launch
+        const home = await projectChatHome(bot, binding, cwd)
+        const identity = {
+          ...record,
+          location: { ...record.location, workspaceId: folderWorkspaceKey(bot.folderWorkspaceId) }
+        }
+        const text = await sessionInstructions(withChoices(bot), identity, home, skills, eachStart)
+        if (!text) {
+          throw new Error('Cannot load bot identity.')
+        }
+        return [
+          text.replace('Your home is the current folder.', `Your managed home is ${home}.`),
+          `This chat works in ${cwd}. Its workspace ID is ${binding.workspaceId}. Use it for tasks and workers. Follow its project instructions, safety and approval rules. Bot files including MEMORY.md, memory/, SOUL.md and skills/ belong in ${home}. Keep project-specific history in this workspace. Share only general lessons.`
+        ].join('\n\n')
+      }
       return sessionInstructions(bot ? withChoices(bot) : null, record, ...launch)
     },
     resolveSessionEnv: (record, launch) =>
@@ -331,7 +361,7 @@ export function botStructuredSessionWiring(
     },
     prepareSessionLinkedSkills: async (record) => {
       const bot = botOfRecord(record)
-      return bot ? (await syncLinkedSkills(bot)).linked : NO_LINKED_SKILLS
+      return bot ? (await syncLinkedSkills(bot, record.sessionId)).linked : NO_LINKED_SKILLS
     },
     resolveSessionLinkedSkills: async (record) => {
       const bot = botOfRecord(record)
@@ -339,7 +369,7 @@ export function botStructuredSessionWiring(
         return NO_LINKED_SKILLS
       }
       try {
-        const { linked, ids, disabled, offline } = await syncLinkedSkills(bot)
+        const { linked, ids, disabled, offline } = await syncLinkedSkills(bot, record.sessionId)
         offlineSkills.launched(record.sessionId, bot.name, offline)
         const { codeWork } = linked
         launchScans.set(record.sessionId, { ids: ids.length > 0 ? ids : null, disabled, codeWork })

@@ -22,14 +22,13 @@ export async function showBotSessionTab(
   if (chatPerson === 'no-one') {
     return
   }
+  const record = readAgentSessionRecordStore()?.getRecord(sessionId)
   return chats.publishStructuredAgentSessionTab({
     person: chatPerson,
-    workspaceId: folderWorkspaceKey(bot.folderWorkspaceId),
+    workspaceId:
+      record?.location.projectBot?.workspaceId ?? folderWorkspaceKey(bot.folderWorkspaceId),
     sessionId,
-    agent: botSessionAgent(
-      bot.agent,
-      readAgentSessionRecordStore()?.getRecord(sessionId)?.provider
-    ),
+    agent: botSessionAgent(bot.agent, record?.provider),
     activate,
     ...(placement ? { placement } : {})
   })
@@ -61,7 +60,9 @@ export function syncBotSessionTabSnapshot(
   bot: Pick<Bot, 'folderWorkspaceId' | 'agent'>,
   sessionId: string
 ): boolean {
-  const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
+  const workspaceId =
+    readAgentSessionRecordStore()?.getRecord(sessionId)?.location.projectBot?.workspaceId ??
+    folderWorkspaceKey(bot.folderWorkspaceId)
   const tabId = host.tabs?.getSessionTabId(sessionId) ?? undefined
   if (chats.hasPublishedStructuredAgentSessionTab(workspaceId, sessionId, tabId)) {
     return true

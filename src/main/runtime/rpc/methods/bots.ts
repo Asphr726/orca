@@ -284,7 +284,18 @@ export const BOT_METHODS = [
         throw new Error('agent_not_offered')
       }
       const tabGroupId = share ? undefined : params.tabGroupId
+      if (
+        params.projectWorkspaceId &&
+        (share ||
+          context.pairedDeviceId !== undefined ||
+          params.agent ||
+          bot.paused ||
+          !params.newChatId)
+      ) {
+        throw new Error('Project chats require an active local bot and a new desktop chat.')
+      }
       const sessionId = await startBotSessionForCaller(runtime, onAgent, share, {
+        projectWorkspaceId: params.projectWorkspaceId,
         newChatId: params.newChatId,
         tabGroupId
       })

@@ -13,9 +13,9 @@ const COPY = {
 /** A bot's linked projects now (null: none ever), those its session's launch scanned, and the
  *  section a session's agent should have for the given projects. */
 export type BotTurnLinkedSkills = {
-  projects: (botId: string) => readonly string[] | null
+  projects: (botId: string, sessionId: string) => readonly string[] | null
   launchScanned: (sessionId: string) => readonly string[] | null
-  disabledSkills?: (botId: string) => ReadonlySet<string> | undefined
+  disabledSkills?: (botId: string, sessionId: string) => ReadonlySet<string> | undefined
   launchDisabledSkills?: (sessionId: string) => ReadonlySet<string> | undefined
   /** Who does the bot's code work now, and when the session launched. */
   codeWork?: (botId: string) => BotWorkChoices['codeWork'] | undefined
@@ -92,10 +92,10 @@ export async function relinkedSkills(
   entry: BotTurnSkills,
   forWorker = false
 ): Promise<Pick<BotTurnSkills, 'skillProjects' | 'skillsNow'> | null> {
-  const ids = linkedSkills.projects(entry.botId)
+  const ids = linkedSkills.projects(entry.botId, sessionId)
   const skillProjects = linkedProjectsKey(
     ids,
-    linkedSkills.disabledSkills?.(entry.botId),
+    linkedSkills.disabledSkills?.(entry.botId, sessionId),
     forWorker ? undefined : linkedSkills.codeWork?.(entry.botId)
   )
   if (skillProjects === entry.skillProjects) {

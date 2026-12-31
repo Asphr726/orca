@@ -1,3 +1,4 @@
+import { readAgentSessionRecordStore } from '../../../../orchestration/addressing/session-lineage/structured-session-lineage'
 /** Stores mail to a bot with Orca's record of the request beside it, after the checks pass. */
 
 import type {
@@ -236,13 +237,25 @@ async function admitBotRequestMail(
     record.purpose === 'handoff' &&
     record.answersRequest !== undefined &&
     db.botRequests.getBotRequest(record.answersRequest)?.purpose === 'question'
+  const origin =
+    acting.sessionId && !teammate
+      ? readAgentSessionRecordStore()?.getRecord(acting.sessionId)?.location.projectBot
+      : undefined
   const payload = botRequestPayload(
     record,
     messageId,
     args.from,
     args.images,
     questionLinked,
-    params.payload
+    params.payload,
+    origin && acting.sessionId
+      ? {
+          sessionId: acting.sessionId,
+          projectId: origin.projectId,
+          repoId: origin.repoId,
+          workspaceId: origin.workspaceId
+        }
+      : undefined
   )
   const request = {
     ...key,

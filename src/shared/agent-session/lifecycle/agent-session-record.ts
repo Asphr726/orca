@@ -61,7 +61,19 @@ export const AGENT_SESSION_RECORD_SCHEMA_VERSION = 2 as const
 export type AgentSessionWorkspaceKind = 'git-worktree' | 'folder'
 
 /** WSL shares the local host id but has a distinct filesystem, account root and process namespace; isolate sessions from native twins. */
+export type ProjectChatBinding = {
+  botId: string
+  homeId: string
+  projectId: string | null
+  repoId: string
+  workspaceId: string
+  cwd: string
+  realCwd: string
+  workspaceName: string
+}
+
 export type AgentSessionExecutionLocation = {
+  projectBot?: ProjectChatBinding
   executionHostId: ExecutionHostId
   /** Distro name when the provider runs inside WSL; null for native and remote hosts. */
   wslDistro: string | null

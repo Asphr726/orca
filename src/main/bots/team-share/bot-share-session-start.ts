@@ -12,7 +12,7 @@ import { openBotShareNewChat } from './bot-share-new-chats'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/access/bot-acts-for'
 import { teammateTabListKey } from './teammate-rules'
 
-type ChatStart = { newChatId?: string; tabGroupId?: string }
+type ChatStart = { projectWorkspaceId?: string; newChatId?: string; tabGroupId?: string }
 
 export async function startBotSessionForCaller(
   runtime: OrcaRuntimeService,
@@ -50,7 +50,7 @@ async function startNewBotSession(
   runtime: OrcaRuntimeService,
   bot: Bot,
   scope: BotShareCallerScope | null,
-  { newChatId, tabGroupId }: ChatStart,
+  { newChatId, tabGroupId, projectWorkspaceId }: ChatStart,
   reuse: boolean
 ): Promise<string> {
   if (scope?.viewsOwnerList) {
@@ -70,7 +70,7 @@ async function startNewBotSession(
       }
     })
   }
-  if (reuse) {
+  if (reuse && !projectWorkspaceId) {
     const empty = await openEmptyBotChat(
       runtimeBotChatTreeHost(runtime),
       bot,
@@ -97,6 +97,7 @@ async function startNewBotSession(
   try {
     return await startBotSession(runtime, bot, {
       sessionId,
+      projectWorkspaceId,
       actsFor: { actsFor, newChatId },
       tabGroupId
     })

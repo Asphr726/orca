@@ -1,3 +1,4 @@
+import type { ProjectChatBinding } from '#shared/agent-session/lifecycle/agent-session-record'
 import { computeAgentSessionPayloadFingerprint } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { NewChatTabPerson } from '../../../../../bots/team-share/teammate-rules'
 import { withCreateTabPerson, type ChatAuthor } from './structured-agent-session-create-tab-person'
@@ -62,6 +63,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   ensureHost: () => Promise<StructuredAgentSessionHost>
   envelope: AgentSessionMutationEnvelope
   worktree: string
+  projectBot?: ProjectChatBinding
   agent: StructuredAgentId
   caller: StructuredAgentSessionCaller
   forkFrom?: { sessionId: string; throughItemId: string }
@@ -105,6 +107,17 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
     ...(args.forkFrom ? { forkFrom: args.forkFrom } : {})
   })
+  if (args.projectBot) {
+    if (
+      resolved.location.executionHostId !== 'local' ||
+      resolved.location.wslDistro !== null ||
+      resolved.location.workspaceId !== args.projectBot.workspaceId ||
+      args.caller.callerKey !== `bot:${args.projectBot.botId}`
+    ) {
+      throw new Error('Project bot workspace or host does not match.')
+    }
+    resolved.location = { ...resolved.location, projectBot: args.projectBot }
+  }
   const attachFingerprint = computeAgentSessionPayloadFingerprint({
     method: 'agentSession.attach',
     sessionId: args.envelope.sessionId,
@@ -287,6 +300,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   caller: StructuredAgentSessionCaller
   envelope: AgentSessionMutationEnvelope
   worktree: string
+  projectBot?: ProjectChatBinding
   agent: StructuredAgentId
   activate: boolean
   optionsMode?: 'replace-model-selection'

@@ -2,6 +2,7 @@
 // Home Chat: the owner's, shared with its direct messages, and one per teammate it is shared with.
 import { opensHostTab } from '../../../shared/bots/access/bot-acts-for'
 import { actsForTabPerson } from '../team-share/teammate-rules'
+import { resolveProjectChatBinding } from '../workspaces/project-chat-binding'
 import type { BotSessionStart } from './bot-session-start'
 import { randomUUID } from 'node:crypto'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
@@ -255,6 +256,9 @@ export async function startBotSession(
   bot: Bot,
   input: BotSessionStart
 ): Promise<string> {
+  const projectBot = input.projectWorkspaceId
+    ? await resolveProjectChatBinding(runtime, bot, input.projectWorkspaceId)
+    : undefined
   const sessionId = input.sessionId ?? randomUUID()
   if (input.actsFor) {
     const { botConversationActsFor } = runtime.parts.orchestration.getOrchestrationDb()
@@ -294,7 +298,8 @@ export async function startBotSession(
       expectedRuntimeFence: null,
       payloadFingerprint: ''
     },
-    worktree: botWorkspaceSelector(bot),
+    projectBot,
+    worktree: projectBot ? `id:${projectBot.workspaceId}` : botWorkspaceSelector(bot),
     agent: bot.agent,
     ...(opensTab && input.tabGroupId ? { tabPlacement: { groupId: input.tabGroupId } } : {}),
     // Whom it acts for names its tab's person; background work has none.
@@ -313,7 +318,9 @@ export async function startBotSession(
           }
         }
       : {}),
-    userConversationName: input.userConversationName,
+    userConversationName:
+      input.userConversationName ??
+      (projectBot ? `${bot.name} · ${projectBot.workspaceName}` : undefined),
     beforeFirstMessage: input.beforeFirstMessage,
     beforeDelivery: input.beforeDelivery,
     atRest: true,

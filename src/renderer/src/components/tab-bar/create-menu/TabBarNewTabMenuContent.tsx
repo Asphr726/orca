@@ -1,3 +1,4 @@
+import { ProjectBotChatMenu } from './ProjectBotChatMenu'
 import React from 'react'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
@@ -206,6 +207,9 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
           />
           {showStaticCreateMenuItems ? <DropdownMenuSeparator className="my-0 mb-1.5" /> : null}
         </>
+      ) : null}
+      {showStaticCreateMenuItems && !terminalOnly && !botGroup && !sharedBot ? (
+        <ProjectBotChatMenu workspaceId={worktreeId} bot={bot} />
       ) : null}
       {/* While a query is typed, the bot's chats are search results above instead. */}
       {bot && botOffers && !terminalOnly && showStaticCreateMenuItems ? (
