@@ -29405,7 +29405,6 @@
       },
       "autoSwitch": {
         "title": "Allow automatic switching to API accounts",
-        "excluded": "Automatic switching to API accounts is off",
         "description": "When subscriptions run out, paused chats may resume immediately on a paid API account. Turning this off does not change an account you selected yourself."
       },
       "codexRemove": "Stop running agents first. They can keep using the old key and incur charges after removal. Orca deletes this account's saved API key from the Keychain and its Codex folder on {{host}}, including its MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
@@ -29473,7 +29472,6 @@
       "selectOnHost": "Select it on the computer that runs Orca.",
       "saved": "API account saved. Restart {{agent}} in open terminals. Until then, the old key may still incur charges.",
       "added": "API account added. Select it to use it for the next {{agent}} you start.",
-      "brokenHint": "Missing its key or configuration. Edit and save it again.",
       "badge": "API",
       "usageReason": "Billed by the API provider, which reports no usage limits."
     },
@@ -32207,6 +32205,10 @@
     }
   },
   "bots": {
+    "projectChat": {
+      "new": "New project chat",
+      "bots": "Bots"
+    },
     "workIntro": {
       "eyebrow": "New in Bots",
       "title": "Bots’ worker agents are now optional",

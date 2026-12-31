@@ -1,6 +1,7 @@
 import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 import { Bot as BotIcon, FolderGit2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { errorMessage } from '#shared/errors/error-message'
 import type { Bot } from '#shared/bot-types'
 import { getRepoRoutingConnectionId } from '#shared/execution-host/execution-host'
 import { useHostBots, useBotsEnabled, startBotSession } from '@/lib/bot-catalog'
@@ -23,7 +24,7 @@ async function start(bot: Bot, workspaceId: string) {
     })
     await activateAiVaultStructuredSession({ structuredSession: { sessionId, workspaceId } })
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error))
+    toast.error(errorMessage(error))
   }
 }
 
@@ -74,7 +75,7 @@ export function ProjectBotChatMenu({
         {bot ? <FolderGit2 /> : <BotIcon />}
         {bot ? t('bots.projectChat.new', 'New project chat') : t('bots.projectChat.bots', 'Bots')}
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="scrollbar-sleek max-h-80 max-w-sm overflow-y-auto">
+      <DropdownMenuSubContent scrollable className="max-h-80 max-w-sm">
         {bot
           ? choices.map((choice) => (
               <DropdownMenuItem

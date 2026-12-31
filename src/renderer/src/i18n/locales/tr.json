@@ -31893,6 +31893,10 @@
     "terminalUnverifiable": "Orca, WSL dağıtımı {{distro}} öğesinin çalışıp çalışmadığını denetleyemediği için bu terminali başlatmadı. Dağıtımı başlatıp yeniden deneyin."
   },
   "bots": {
+    "projectChat": {
+      "new": "Yeni proje sohbeti",
+      "bots": "Botlar"
+    },
     "activity": {
       "title": "Etkinlik",
       "completed": "Tamamlandı",

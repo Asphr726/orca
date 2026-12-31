@@ -121,6 +121,19 @@ async function sendBotRequest(args: SendBotRequestArgs): Promise<BotSendReceipt>
   }
 }
 
+function projectSource({ acting, teammate }: SendBotRequestArgs) {
+  const { sessionId } = acting
+  if (!sessionId || teammate) {
+    return undefined
+  }
+  const binding = readAgentSessionRecordStore()?.getRecord(sessionId)?.location.projectBot
+  if (!binding) {
+    return undefined
+  }
+  const { projectId, repoId, workspaceId } = binding
+  return { sessionId, projectId, repoId, workspaceId }
+}
+
 async function admitBotRequestMail(
   args: SendBotRequestArgs,
   card: ReturnType<typeof ownerChatCard>,
@@ -237,10 +250,6 @@ async function admitBotRequestMail(
     record.purpose === 'handoff' &&
     record.answersRequest !== undefined &&
     db.botRequests.getBotRequest(record.answersRequest)?.purpose === 'question'
-  const origin =
-    acting.sessionId && !teammate
-      ? readAgentSessionRecordStore()?.getRecord(acting.sessionId)?.location.projectBot
-      : undefined
   const payload = botRequestPayload(
     record,
     messageId,
@@ -248,14 +257,7 @@ async function admitBotRequestMail(
     args.images,
     questionLinked,
     params.payload,
-    origin && acting.sessionId
-      ? {
-          sessionId: acting.sessionId,
-          projectId: origin.projectId,
-          repoId: origin.repoId,
-          workspaceId: origin.workspaceId
-        }
-      : undefined
+    projectSource(args)
   )
   const request = {
     ...key,

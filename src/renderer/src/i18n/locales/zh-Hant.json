@@ -31998,6 +31998,10 @@
     }
   },
   "bots": {
+    "projectChat": {
+      "new": "新增專案對話",
+      "bots": "Bots"
+    },
     "workIntro": {
       "eyebrow": "Bots 新功能",
       "title": "Bots 現在可以不使用工作者代理程式",

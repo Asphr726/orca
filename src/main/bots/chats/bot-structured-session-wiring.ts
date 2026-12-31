@@ -72,6 +72,16 @@ const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
 /** A bot as the session host's wiring sees it. */
 export type WiredBot = Bot
 
+function boundLocation(sessionId: string) {
+  return readAgentSessionRecordStore()?.getRecord(sessionId)?.location
+}
+
+function skillsFolder(botId: string, sessionId: string) {
+  return botLinkedSkillsFolder(
+    boundLocation(sessionId)?.projectBot ? `${botId}-chat-${sessionId}` : botId
+  )
+}
+
 export function botStructuredSessionWiring(
   deps: BotProviderSwitchSyncOptions & {
     /** The host's bots, and its projects, which bots link for skills. */
@@ -154,13 +164,10 @@ export function botStructuredSessionWiring(
     r.location.projectBot
       ? projectChatBot(r.location, botById(r.location.projectBot.botId), deps.store())
       : lookup.byHome(r.location.workspaceId)
-  const boundLocation = (id: string) => readAgentSessionRecordStore()?.getRecord(id)?.location
   const sessionBot = (id: string, botId: string) => {
     const location = boundLocation(id)
     return location?.projectBot ? (botOfRecord({ location }) ?? undefined) : botById(botId)
   }
-  const skillsFolder = (botId: string, id: string) =>
-    botLinkedSkillsFolder(boundLocation(id)?.projectBot ? `${botId}-chat-${id}` : botId)
   const readOnlySession = (id: string): 'look-around' | 'reply-only' | null =>
     deps.lookAround.botOfLook(id) !== null
       ? 'look-around'

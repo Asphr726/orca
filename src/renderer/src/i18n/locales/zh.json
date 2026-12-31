@@ -29112,7 +29112,6 @@
       },
       "autoSwitch": {
         "title": "允许自动切换到 API 账户",
-        "excluded": "自动切换到 API 账户已关闭",
         "description": "订阅额度用尽后，暂停的会话可能立即在 API 账户上恢复并产生费用。关闭此项不会改变你手动选择的账户"
       },
       "codexRemove": "请先停止终端中运行的智能体。删除账户后，它们仍可能使用旧密钥并产生费用。Orca 会从钥匙串中删除此账户保存的 API 密钥，并删除其在 {{host}} 上的 Codex 文件夹（包括 MCP 登录）。此操作无法撤销。如果此账户被选中，你下次启动的 Codex 将使用系统默认",
@@ -29180,7 +29179,6 @@
       "selectOnHost": "请在运行 Orca 的电脑上选择它",
       "saved": "API 账户已保存。请重启终端中运行的 {{agent}}，否则旧密钥可能继续产生费用",
       "added": "API 账户已添加。选中后，下次启动的 {{agent}} 将使用它",
-      "brokenHint": "缺少密钥或配置，请编辑后重新保存",
       "badge": "API",
       "usageReason": "由 API 提供商计费，提供商不报告用量限额"
     },
@@ -32145,6 +32143,10 @@
     "openDiff": "打开差异"
   },
   "bots": {
+    "projectChat": {
+      "new": "新建项目对话",
+      "bots": "Bots"
+    },
     "workIntro": {
       "eyebrow": "Bots 新功能",
       "title": "Bots 现在可以不使用工作者智能体",

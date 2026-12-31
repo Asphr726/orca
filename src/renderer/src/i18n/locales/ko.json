@@ -32146,6 +32146,10 @@
     "openDiff": "diff 열기"
   },
   "bots": {
+    "projectChat": {
+      "new": "새 프로젝트 채팅",
+      "bots": "봇"
+    },
     "deepLink": {
       "missing": "이 대화는 이 컴퓨터에서 열려 있지 않습니다.",
       "unreachable": "{{hosts}}에 연결할 수 없습니다. 봇이 그곳에 있을 수 있으니 다시 연결되면 링크를 다시 여세요.",

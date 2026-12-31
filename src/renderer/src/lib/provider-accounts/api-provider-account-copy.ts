@@ -61,46 +61,90 @@ const ERROR_FIELDS: Partial<Record<ApiProviderRefusalCode, ApiProviderField>> = 
 }
 
 function getApiProviderRefusalText(code: ApiProviderRefusalCode, t: Translate): string {
-  const english = API_PROVIDER_REFUSAL_MESSAGES[code]
   switch (code) {
     case 'invalid-name':
-      return t('accounts.apiProvider.error.name', english)
+      return t('accounts.apiProvider.error.name', 'Enter a name of up to 120 characters.')
     case 'invalid-model':
-      return t('accounts.apiProvider.error.model', english)
+      return t('accounts.apiProvider.error.model', 'Enter a model name of up to 200 characters.')
     case 'invalid-key':
-      return t('accounts.apiProvider.error.key', english)
+      return t(
+        'accounts.apiProvider.error.key',
+        'Enter an API key of at most 1536 characters, without spaces or special characters.'
+      )
     case 'key-required':
-      return t('accounts.apiProvider.error.keyRequired', english)
+      return t(
+        'accounts.apiProvider.error.keyRequired',
+        'Enter the API key again: a saved key is only sent to the address it was saved for.'
+      )
     case 'base-url-invalid':
-      return t('accounts.apiProvider.error.urlInvalid', english)
+      return t(
+        'accounts.apiProvider.error.urlInvalid',
+        'Enter a valid base URL, such as https://api.example.com.'
+      )
     case 'base-url-insecure':
-      return t('accounts.apiProvider.error.urlInsecure', english)
+      return t(
+        'accounts.apiProvider.error.urlInsecure',
+        'The base URL must use https. Only this computer may use http.'
+      )
     case 'base-url-not-plain':
-      return t('accounts.apiProvider.error.urlNotPlain', english)
+      return t(
+        'accounts.apiProvider.error.urlNotPlain',
+        'The base URL cannot contain a user name, password, query or fragment.'
+      )
     case 'host-unsupported':
-      return t('accounts.apiProvider.error.hostUnsupported', english)
+      return t(
+        'accounts.apiProvider.error.hostUnsupported',
+        'API provider accounts are not supported on this host. They need the macOS Keychain.'
+      )
     case 'key-store-failed':
-      return t('accounts.apiProvider.error.keyStore', english)
+      return t(
+        'accounts.apiProvider.error.keyStore',
+        'The API key could not be saved in the macOS Keychain.'
+      )
     case 'codex-too-old':
-      return t('accounts.apiProvider.error.codexTooOld', english)
+      return t(
+        'accounts.apiProvider.error.codexTooOld',
+        'API provider accounts need Codex 0.129.0 or later. Update Codex and try again.'
+      )
     case 'account-missing':
-      return t('accounts.apiProvider.error.missing', english)
+      return t('accounts.apiProvider.error.missing', 'That account no longer exists.')
     case 'not-api-account':
-      return t('accounts.apiProvider.error.notApi', english)
+      return t('accounts.apiProvider.error.notApi', 'That account is not an API provider account.')
     case 'account-broken':
-      return t('accounts.apiProvider.error.broken', english)
+      return t(
+        'accounts.apiProvider.error.broken',
+        'This API provider account is missing its key or its configuration. Edit and save it again in Settings > Accounts.'
+      )
     case 'launch-settings-unreadable':
-      return t('accounts.apiProvider.error.launchSettings', english)
+      return t(
+        'accounts.apiProvider.error.launchSettings',
+        'The file passed to Claude with --settings could not be read, so it cannot be combined with this API provider account.'
+      )
     case 'save-failed':
-      return t('accounts.apiProvider.error.saveFailed', english)
+      return t(
+        'accounts.apiProvider.error.saveFailed',
+        'The API provider account could not be saved.'
+      )
     case 'no-sign-in':
-      return t('accounts.apiProvider.error.noSignIn', english)
+      return t(
+        'accounts.apiProvider.error.noSignIn',
+        'This account uses an API key and has no sign-in. Edit the account to change its key.'
+      )
     case 'paid-account-remote':
-      return t('accounts.apiProvider.error.paidAccountRemote', english)
+      return t(
+        'accounts.apiProvider.error.paidAccountRemote',
+        'This account is billed by its API provider. Select it on the computer that runs Orca.'
+      )
     case 'thread-account-gone':
-      return t('accounts.apiProvider.error.threadAccountGone', english)
+      return t(
+        'accounts.apiProvider.error.threadAccountGone',
+        'This Codex session ran on an API provider account that is no longer in Orca, so it was not resumed on another account.'
+      )
     case 'account-move-refused':
-      return t('components.native-chat.codexAccountMove.refused', english)
+      return t(
+        'components.native-chat.codexAccountMove.refused',
+        "Codex couldn't continue this chat on the selected account, so nothing was sent. Select the account it ran on before to continue it."
+      )
   }
 }
 
