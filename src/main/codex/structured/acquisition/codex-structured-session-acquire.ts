@@ -14,6 +14,7 @@ import { createCodexSessionJournalTranslator } from '../session-lifecycle/codex-
 import * as connOpener from './codex-structured-connection-opener'
 import { codexSpawnedProcessIdentity } from './codex-structured-owner-identity'
 import * as sessionClose from '../session-lifecycle/codex-structured-session-close'
+import { openCodexGoalRoute } from '../../../providers/accounts/api-provider/codex-goal-route'
 import { openCodexStructuredSession } from '../session-lifecycle/codex-structured-session-start'
 import * as sessionState from '../session-lifecycle/codex-structured-session-state'
 import type { CodexStructuredSessionTeardown } from '../session-lifecycle/codex-structured-session-teardown'
@@ -255,6 +256,20 @@ export async function acquireCodexStructuredSession(input: {
       authRetirement.resetKeptCodexAttemptAuth(attempt)
     }
     const kept = launchAccount.kind === 'kept'
+    if (!kept && launch.apiModel && launch.codexHome && deps.resolveCodexApiHome) {
+      const route = await openCodexGoalRoute(launch.codexHome, deps.resolveCodexApiHome)
+      if (disposed || connection.closed || attempt.cancelled) {
+        route.close()
+        throw new Error('Codex launch closed')
+      }
+      const unbind = unbindReadingControl
+      unbindReadingControl = () => {
+        route.close()
+        unbind?.()
+      }
+      launch.threadConfig = { ...launch.threadConfig, ...route.config }
+      acquisitions.assertCurrent(sessionId, attempt)
+    }
     const options =
       launch.changesProvider && !kept && acquireInput.options
         ? withoutProviderModel(acquireInput.options)

@@ -81,6 +81,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
   return new CodexStructuredSessionAdapter({
     providerInvocation,
     resolveAccountKind: deps.resolveCodexAccountKind,
+    resolveCodexApiHome: deps.resolveCodexApiHome,
     atRestCommands: createCodexAtRestSkillCatalog({
       ...providerInvocation,
       ...(deps.prepareCodexCatalogProbeHome

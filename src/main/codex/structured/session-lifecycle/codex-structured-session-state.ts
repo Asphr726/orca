@@ -1,3 +1,4 @@
+import type { ApiProviderHome } from '#shared/agent-accounts/api-provider-home'
 import type { CodexProviderInvocationDeps } from './codex-provider-session-rename'
 import type { CodexAppliedSettings } from '../catalog/codex-structured-applied-settings'
 import type { StructuredAgentSessionChildWorkProducer } from '../../../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
@@ -114,6 +115,7 @@ export type CodexStructuredSessionEvent =
 export type CodexStructuredSessionAdapterDeps = {
   providerInvocation?: CodexProviderInvocationDeps
   resolveAccountKind?: (home: string) => AgentSessionAccountKind | undefined
+  resolveCodexApiHome?: (home: string) => ApiProviderHome | undefined
   atRestCommands?: StructuredAgentSessionAtRestCommands
   resolveLaunch: (input: StructuredLaunchRequest) => Promise<CodexStructuredLaunch>
   onEvent?: (event: CodexStructuredSessionEvent) => void

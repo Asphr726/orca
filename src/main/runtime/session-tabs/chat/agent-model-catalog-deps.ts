@@ -1,4 +1,5 @@
 import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { apiProviderHomeOf } from '#shared/agent-accounts/api-provider-home'
 import { nativeChatShellEnvironmentPolicy } from '#shared/native-chat/settings/native-chat-shell-environment'
 import { claudeCliFlagSupport } from '../../../claude/cli-capabilities/claude-cli-flag-support'
 import { claudeStructuredAuthPolicyForSettings } from '../../../claude-accounts/runtime-auth/claude-structured-auth-policy'
@@ -43,6 +44,12 @@ export function agentModelCatalogDeps(
       isTuiAgent(agent) ? structuredAgentLaunchEnv(agent, getSettings()) : {},
     resolveAgentCommandSettings: () => getSettings(),
     resolveCodexAccountKind: (home) => resolveStructuredCodexAccountKind(home, getSettings()),
+    resolveCodexApiHome: (home) => {
+      const account = getSettings().codexManagedAccounts?.find(
+        (entry) => entry.managedHomeRuntime !== 'wsl' && entry.managedHomePath === home
+      )
+      return account?.apiProvider ? apiProviderHomeOf('codex', account) : undefined
+    },
     bindClaudeRateLimits: (home, accountId) =>
       host.accounts.usageRateLimits()?.bindClaudeRateLimits(home, accountId),
     resolveAgentAccountHome: (agent) => structuredAccountHomes.resolve(agent, 'catalog'),
